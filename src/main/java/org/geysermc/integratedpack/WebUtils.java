@@ -46,6 +46,7 @@ public class WebUtils {
         try {
             URLConnection cn = url.openConnection();
             cn.setConnectTimeout(5000);
+            cn.setReadTimeout(30000);
             // TODO: proper versioning here
             cn.setRequestProperty("User-Agent", "GeyserMC/GeyserIntegratedPackCompiler/1.0.0");
             cn.connect();

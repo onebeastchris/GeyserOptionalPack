@@ -102,6 +102,7 @@ public class IntegratedPack {
             info("===Done! (" + r3.format(Duration.between(start, finish).toMillis() / 1000.0d) + "s)===");
         } catch (Exception e) {
             e.printStackTrace();
+            System.exit(1);
         }
     }
 
