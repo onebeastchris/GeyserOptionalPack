@@ -1,0 +1,85 @@
+{
+  "bell": [
+    {"from": [5, 6, 5], "to": [11, 13, 11], "box_uv": [0, 0], "texture_size": 32, "texture": "entity/bell/bell_body"},
+    {"from": [4, 4, 4], "to": [12, 6, 12], "box_uv": [0, 13], "texture_size": 32, "texture": "entity/bell/bell_body"}
+  ],
+  "chest": [
+    {"when": {"type": "single"}, "from": [1, 0, 1], "to": [15, 10, 15], "box_uv": [0, 19], "texture_size": 64, "texture": "#single"},
+    {"when": {"type": "single"}, "from": [1, 9, 1], "to": [15, 14, 15], "box_uv": [0, 0], "texture_size": 64, "texture": "#single"},
+    {"when": {"type": "single"}, "from": [7, 7, 15], "to": [9, 11, 16], "box_uv": [0, 0], "texture_size": 64, "texture": "#single"},
+    {"when": {"type": "left"}, "from": [0, 0, 1], "to": [15, 10, 15], "box_uv": [0, 19], "texture_size": 64, "without": "west", "texture": "#left"},
+    {"when": {"type": "left"}, "from": [0, 9, 1], "to": [15, 14, 15], "box_uv": [0, 0], "texture_size": 64, "without": "west", "texture": "#left"},
+    {"when": {"type": "left"}, "from": [0, 7, 15], "to": [1, 11, 16], "box_uv": [0, 0], "texture_size": 64, "without": "west", "texture": "#left"},
+    {"when": {"type": "right"}, "from": [1, 0, 1], "to": [16, 10, 15], "box_uv": [0, 19], "texture_size": 64, "without": "east", "texture": "#right"},
+    {"when": {"type": "right"}, "from": [1, 9, 1], "to": [16, 14, 15], "box_uv": [0, 0], "texture_size": 64, "without": "east", "texture": "#right"},
+    {"when": {"type": "right"}, "from": [15, 7, 15], "to": [16, 11, 16], "box_uv": [0, 0], "texture_size": 64, "without": "east", "texture": "#right"}
+  ],
+  "wall_banner": [
+    {"from": [1.333, 12.333, 0.333], "to": [14.667, 13.667, 1.667], "faces": {
+      "down": {"uv": [5.5, 11, 10.5, 10.5], "texture": "entity/banner/banner_base"},
+      "up": {"uv": [0.5, 10.5, 5.5, 11], "texture": "entity/banner/banner_base"},
+      "west": {"uv": [0, 11, 0.5, 11.5], "texture": "entity/banner/banner_base"},
+      "south": {"uv": [0.5, 11, 5.5, 11.5], "texture": "entity/banner/banner_base"},
+      "east": {"uv": [5.5, 11, 6, 11.5], "texture": "entity/banner/banner_base"},
+      "north": {"uv": [6, 11, 11, 11.5], "texture": "entity/banner/banner_base"}
+    }},
+    {"from": [1.333, -13, 1.667], "to": [14.667, 13.667, 2.333], "rotation": {"origin": [8, 13.667, 1], "x": -0.45}, "faces": {
+      "down": {"uv": [5.25, 0.25, 10.25, 0], "texture": "entity/banner/banner_base", "tintindex": 0},
+      "up": {"uv": [0.25, 0, 5.25, 0.25], "texture": "entity/banner/banner_base", "tintindex": 0},
+      "west": {"uv": [0, 0.25, 0.25, 10.25], "texture": "entity/banner/banner_base", "tintindex": 0},
+      "south": {"uv": [0.25, 0.25, 5.25, 10.25], "texture": "entity/banner/banner_base", "tintindex": 0},
+      "east": {"uv": [5.25, 0.25, 5.5, 10.25], "texture": "entity/banner/banner_base", "tintindex": 0},
+      "north": {"uv": [5.5, 0.25, 10.5, 10.25], "texture": "entity/banner/banner_base", "tintindex": 0}
+    }}
+  ],
+  "enchanting_table": [
+    {"from": [2, 12, 3], "to": [8, 12, 13], "faces": {
+      "up": {"uv": [0, 0, 1.5, 5], "texture": "entity/enchantment/enchanting_table_book"},
+      "down": {"uv": [3, 5, 1.5, 0], "texture": "entity/enchantment/enchanting_table_book"}
+    }},
+    {"from": [2, 14, 3], "to": [8, 14, 13], "faces": {
+      "down": {"uv": [5.5, 5, 4, 0], "texture": "entity/enchantment/enchanting_table_book"},
+      "up": {"uv": [5.5, 0, 7, 5], "texture": "entity/enchantment/enchanting_table_book"}
+    }},
+    {"from": [8, 12, 3], "to": [8, 14, 13], "faces": {
+      "east": {"uv": [3, 0, 3.5, 5], "rotation": 90, "texture": "entity/enchantment/enchanting_table_book"},
+      "west": {"uv": [4, 5, 3.5, 0], "rotation": 90, "texture": "entity/enchantment/enchanting_table_book"}
+    }},
+    {"from": [3, 12.01, 4], "to": [8, 13.01, 12], "faces": {
+      "north": {"uv": [0.25, 5, 1.5, 5.5], "texture": "entity/enchantment/enchanting_table_book"},
+      "south": {"uv": [2.75, 5, 1.5, 5.5], "texture": "entity/enchantment/enchanting_table_book"},
+      "east": {"uv": [0, 5.5, 0.25, 9.5], "rotation": 90, "texture": "entity/enchantment/enchanting_table_book"},
+      "down": {"uv": [1.5, 9.5, 0.25, 5.5], "texture": "entity/enchantment/enchanting_table_book"},
+      "west": {"uv": [1.75, 9.5, 1.5, 5.5], "rotation": 90, "texture": "entity/enchantment/enchanting_table_book"},
+      "up": {"uv": [1.75, 5.5, 3, 9.5], "texture": "entity/enchantment/enchanting_table_book"}
+    }},
+    {"from": [3, 12.99, 4], "to": [8, 13.99, 12], "faces": {
+      "north": {"uv": [3.25, 5, 4.5, 5.5], "texture": "entity/enchantment/enchanting_table_book"},
+      "south": {"uv": [5.75, 5, 4.5, 5.5], "texture": "entity/enchantment/enchanting_table_book"},
+      "east": {"uv": [3, 5.5, 3.25, 9.5], "rotation": 90, "texture": "entity/enchantment/enchanting_table_book"},
+      "down": {"uv": [4.5, 9.5, 3.25, 5.5], "texture": "entity/enchantment/enchanting_table_book"},
+      "west": {"uv": [4.75, 9.5, 4.5, 5.5], "rotation": 90, "texture": "entity/enchantment/enchanting_table_book"},
+      "up": {"uv": [4.75, 5.5, 6, 9.5], "texture": "entity/enchantment/enchanting_table_book"}
+    }}
+  ],
+  "end_portal": [
+    {"from": [0, 6, 0], "to": [16, 12, 16], "faces": {
+      "down": {"texture": "block/sculk"},
+      "up": {"texture": "block/sculk"},
+      "north": {"texture": "block/sculk"},
+      "south": {"texture": "block/sculk"},
+      "west": {"texture": "block/sculk"},
+      "east": {"texture": "block/sculk"}
+    }}
+  ],
+  "end_gateway": [
+    {"from": [0, 0, 0], "to": [16, 16, 16], "faces": {
+      "down": {"texture": "block/sculk"},
+      "up": {"texture": "block/sculk"},
+      "north": {"texture": "block/sculk"},
+      "south": {"texture": "block/sculk"},
+      "west": {"texture": "block/sculk"},
+      "east": {"texture": "block/sculk"}
+    }}
+  ]
+}
