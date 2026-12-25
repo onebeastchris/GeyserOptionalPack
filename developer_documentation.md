@@ -126,6 +126,12 @@ The `item` and `hand` animations are lookup tables: `anim_time_update` picks the
 
 `pre_animation` interpolates like Java does. It only reads the transformation and the model when Geyser changes `geysermc:revision`. `item_display.entity.json` is made from `block_display.entity.json` when the pack is built.
 
+### Item frames
+
+Geyser spawns a `geysermc:item_frame` in the middle of the block, and an item display for the item. `DisplayModelRenderer` makes its models: the wood for each side, and one flat square for each side and quarter turn of a map. It has no scripts, because a wall of maps has hundreds of them.
+
+Maps use the texture that the client itself makes, called `map/<id>_0`. The client only fills it when its own frame block or the player's hand draws the map, so Geyser places such a block for a moment. The pack has to name every texture, so there are 1024 of them. Geyser's `MapLoader` has the same number.
+
 ### Killer bunnies
 
 The killer bunny does not exist in Bedrock Edition. Nonetheless, this is primarily a simple texture swap. The "caerbannog" texture is the name of the texture in Java Edition, so that name has been used for consistency. This texture is added to the pack and the rabbit entity definition file. In order to construct the Molang query, the "Toast" rabbit must also be considered. In the event a rabbit is named "Toast", the texture is always overridden as the texture "Toast", including in the case of the killer bunny. Therefore, the query to select the texture is constructed with `q.is_bribed` being determined by Geyser:

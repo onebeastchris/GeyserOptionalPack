@@ -45,6 +45,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -68,6 +69,21 @@ public class DisplayModelRenderer implements Renderer {
     private static final Gson GSON = new Gson();
 
     private static final List<String> MATERIALS = List.of("default", "transparent", "tinted", "opaque");
+
+    /**
+     * How many maps item frames can show, the same as in Geyser's MapLoader.
+     */
+    private static final int MAPS = 1024;
+
+    /**
+     * How far Java turns a frame that faces down, up, north, south, west or east, around the x axis and then the y axis:
+     * https://mcsrc.dev/2/26.3/net/minecraft/client/renderer/entity/ItemFrameRenderer#L55-66
+     */
+    private static final int[][] FRAME_TURNS = {{90, 180}, {-90, 180}, {0, 0}, {0, 180}, {0, 90}, {0, -90}};
+    /**
+     * The same as the rotation of a cube.
+     */
+    private static final int[][] FRAME_CUBE_TURNS = {{90, 0, 0}, {-90, 0, 0}, {0, 180, 0}, {0, 0, 0}, {0, 90, 0}, {0, -90, 0}};
 
     /**
      * What a block state or item looks like.
@@ -118,6 +134,7 @@ public class DisplayModelRenderer implements Renderer {
         writeModels(geometries.keySet(), paths);
         JsonArray controllers = writeRenderControllers(models, textures, geometries, paths);
         writeEntities(geometries.size(), paths.keySet(), controllers);
+        writeItemFrame(blocks.get("item_frame"), blocks.get("glow_item_frame"));
         writeLooks(blocks, items, flatItems, number(models.stream(), 1), number(textures.stream(), 0), transforms, transformNumbers);
         info("Converted " + models.size() + " models with " + paths.size() + " textures for " + blocks.size() + " blocks, " + items.size()
             + " items and " + flatItems.size() + " flat items");
@@ -473,6 +490,142 @@ public class DisplayModelRenderer implements Renderer {
         transforms.forEach((item, contexts) -> transformJson.addProperty(item, transformNumbers.get(contexts)));
         file.add("transforms", transformJson);
         write("display_models.json", file);
+    }
+
+    /**
+     * Item frames have their own entity without any scripts or animations, because a wall of maps has hundreds of them.
+     * geysermc:frame is 0 for no wood, or 1 plus the side, plus 6 for a glowing frame, plus 12 for the wood behind a map.
+     * geysermc:map is 0 for no map, or 1 plus Bedrock's id of the map. geysermc:map_placement is the side, plus 6 for each
+     * quarter turn, plus 24 for a map without wood, plus 48 for a glowing frame.
+     */
+    private static void writeItemFrame(Map<String, Look> frame, Map<String, Look> glowing) throws IOException {
+        JsonObject entity = read("entity/item_frame.entity.json");
+        JsonObject description = entity.getAsJsonObject("minecraft:client_entity").getAsJsonObject("description");
+        JsonArray geometries = new JsonArray();
+        JsonObject controllers = new JsonObject();
+
+        for (int i = 0; i < 2; i++) { // The planks and the background
+            List<String> looks = new ArrayList<>();
+            List<String> textures = new ArrayList<>();
+            for (String state : List.of("map=false", "map=true")) {
+                JsonObject model = frame.get(state).models().get(i);
+                for (int side = 0; side < 6; side++) {
+                    JsonObject turned = model.deepCopy();
+                    for (JsonElement cube : turned.getAsJsonArray("cubes")) {
+                        cube.getAsJsonObject().add("pivot", numbers(0, 0, 0));
+                        // The client would take the rotation of a bone from the first geometry that has a bone in its place
+                        cube.getAsJsonObject().add("rotation", GSON.toJsonTree(FRAME_CUBE_TURNS[side]));
+                    }
+                    String name = "wood" + i + "_" + state.substring(4) + "_" + side;
+                    looks.add("Geometry." + name);
+                    addFrameGeometry(geometries, description, name, turned, "cubes", turned.get("cubes"));
+                }
+                looks.addAll(looks.subList(looks.size() - 6, looks.size())); // Glowing frames have the same shape
+                textures.addAll(Collections.nCopies(6, "Texture.wood" + i));
+                textures.addAll(Collections.nCopies(6, "Texture.glowing" + i));
+            }
+            description.getAsJsonObject("textures").addProperty("wood" + i, frame.get("map=false").textures().get(i));
+            description.getAsJsonObject("textures").addProperty("glowing" + i, glowing.get("map=false").textures().get(i));
+            boolean isBackground = !frame.get("map=false").textures().get(i).equals(glowing.get("map=false").textures().get(i));
+            // The map covers the background
+            addFrameController(controllers, description, "wood" + i, "wood", "q.property('geysermc:frame') - 1", looks, "q.property('geysermc:frame') - 1", textures,
+                "q.property('geysermc:frame') > 0" + (isBackground ? " && q.property('geysermc:map') == 0" : ""));
+        }
+
+        JsonObject mapSize = new JsonObject();
+        mapSize.addProperty("texture_width", 128);
+        mapSize.addProperty("texture_height", 128);
+        List<String> squares = new ArrayList<>();
+        for (int placement = 0; placement < 48; placement++) {
+            squares.add("Geometry.map" + placement);
+            addFrameGeometry(geometries, description, "map" + placement, mapSize, "poly_mesh", mapSquare(placement % 6, placement / 6 % 4, placement >= 24));
+        }
+        List<String> maps = new ArrayList<>();
+        for (int map = 0; map < MAPS; map++) {
+            maps.add("Texture.map" + map);
+            // The client itself makes these textures, and gives them this name
+            description.getAsJsonObject("textures").addProperty("map" + map, "map/" + map + "_0");
+        }
+        addFrameController(controllers, description, "map", "map", "q.property('geysermc:map_placement')", squares, "q.property('geysermc:map') - 1", maps,
+            "q.property('geysermc:map') > 0 && q.property('geysermc:map_placement') < 48");
+        addFrameController(controllers, description, "glowing_map", "map", "q.property('geysermc:map_placement') - 48", squares, "q.property('geysermc:map') - 1", maps,
+            "q.property('geysermc:map') > 0 && q.property('geysermc:map_placement') >= 48").addProperty("ignore_lighting", true);
+
+        JsonObject geometryFile = new JsonObject();
+        geometryFile.addProperty("format_version", "1.21.0");
+        geometryFile.add("minecraft:geometry", geometries);
+        write("models/entity/item_frame.geo.json", geometryFile);
+        JsonObject controllerFile = new JsonObject();
+        controllerFile.addProperty("format_version", "1.8.0");
+        controllerFile.add("render_controllers", controllers);
+        write("render_controllers/item_frame.render_controllers.json", controllerFile);
+        write("entity/item_frame.entity.json", entity);
+    }
+
+    private static void addFrameGeometry(JsonArray geometries, JsonObject entity, String name, JsonObject textureSize, String type, JsonElement content) {
+        JsonObject geometry = JsonParser.parseString("""
+            {
+              "description": {
+                "identifier": "geometry.geysermc.item_frame_%s",
+                "texture_width": %s,
+                "texture_height": %s,
+                "visible_bounds_width": 2,
+                "visible_bounds_height": 2,
+                "visible_bounds_offset": [0, 0, 0]
+              },
+              "bones": [{"name": "frame", "pivot": [0, 0, 0]}]
+            }
+            """.formatted(name, textureSize.get("texture_width"), textureSize.get("texture_height"))).getAsJsonObject();
+        geometry.getAsJsonArray("bones").get(0).getAsJsonObject().add(type, content);
+        geometries.add(geometry);
+        entity.getAsJsonObject("geometry").addProperty(name, "geometry.geysermc.item_frame_" + name);
+    }
+
+    private static JsonObject addFrameController(JsonObject controllers, JsonObject entity, String name, String material, String geometry, List<String> geometries,
+                                                 String texture, List<String> textures, String condition) {
+        JsonObject controller = JsonParser.parseString("""
+            {
+              "arrays": {"geometries": {"Array.geometries": %s}, "textures": {"Array.textures": %s}},
+              "geometry": "Array.geometries[%s]",
+              "materials": [{"*": "Material.%s"}],
+              "textures": ["Array.textures[%s]"]
+            }
+            """.formatted(GSON.toJson(geometries), GSON.toJson(textures), geometry, material, texture)).getAsJsonObject();
+        controllers.add("controller.render.geysermc.item_frame_" + name, controller);
+        entity.getAsJsonArray("render_controllers").add(GSON.toJsonTree(Map.of("controller.render.geysermc.item_frame_" + name, condition)));
+        return controller;
+    }
+
+    /**
+     * The picture of a map where Java draws it: https://mcsrc.dev/2/26.3/net/minecraft/client/renderer/entity/ItemFrameRenderer#L74-87
+     * Java doesn't shade it by its side. Bedrock shades by the normal, so that points up on every side.
+     */
+    private static JsonObject mapSquare(int side, int quarterTurns, boolean invisible) {
+        double depth = (invisible ? 0.5 : 0.4375) - 1 / 128.0;
+        double turn = Math.toRadians(quarterTurns * 90 + 180);
+        double aroundX = Math.toRadians(FRAME_TURNS[side][0]);
+        double aroundY = Math.toRadians(FRAME_TURNS[side][1]);
+        JsonArray positions = new JsonArray();
+        for (int[] corner : new int[][] {{0, 0}, {1, 0}, {1, 1}, {0, 1}}) {
+            double x = (corner[0] - 0.5) * Math.cos(turn) - (corner[1] - 0.5) * Math.sin(turn);
+            double y = (corner[0] - 0.5) * Math.sin(turn) + (corner[1] - 0.5) * Math.cos(turn);
+            double turnedX = x * Math.cos(aroundY) + depth * Math.sin(aroundY);
+            double z = -x * Math.sin(aroundY) + depth * Math.cos(aroundY);
+            double turnedY = y * Math.cos(aroundX) - z * Math.sin(aroundX);
+            double turnedZ = y * Math.sin(aroundX) + z * Math.cos(aroundX);
+            positions.add(numbers((float) (16 * turnedX), (float) (16 * turnedY), (float) (-16 * turnedZ)));
+        }
+        // Bedrock counts these from the bottom of the texture
+        JsonObject mesh = JsonParser.parseString("""
+            {
+              "normalized_uvs": true,
+              "normals": [[0, 1, 0]],
+              "uvs": [[0, 1], [1, 1], [1, 0], [0, 0]],
+              "polys": [[[0, 0, 0], [1, 0, 1], [2, 0, 2], [3, 0, 3]]]
+            }
+            """).getAsJsonObject();
+        mesh.add("positions", positions);
+        return mesh;
     }
 
     private static <T> Map<T, Integer> number(Stream<T> values, int first) {

@@ -13,6 +13,7 @@ Bedrock resource pack to extend Geyser functionality. Learn more on its [wiki pa
 - Armor stand poses
 - Illusioners
 - Item and block displays
+- Invisible item frames, and several of them in one block
 - Missing particles
 - Offhand animations
 - Shulker invisibility parity
