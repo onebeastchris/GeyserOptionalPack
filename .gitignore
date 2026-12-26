@@ -257,6 +257,7 @@ gradle-app.setting
 # Output pack files
 GeyserIntegratedPack.mcpack
 GeyserIntegratedPack.zip
+display_models.json
 
 # Development folders
 temp/

@@ -67,7 +67,7 @@ import java.util.stream.Stream;
  * models. Geyser reads the values for a block state from display_models.json.
  */
 public class DisplayModelRenderer implements Renderer {
-    private static final Gson GSON = new Gson();
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 
     private static final List<String> MATERIALS = List.of("default", "transparent", "tinted", "opaque");
 
@@ -481,6 +481,8 @@ public class DisplayModelRenderer implements Renderer {
         Gson gson = new GsonBuilder().registerTypeAdapter(Look.class, (JsonSerializer<Look>) (look, type, context) -> GSON.toJsonTree(
             List.of(models.get(look.models), textures.get(look.textures), look.x, look.y, look.tint, look.animation))).create();
         JsonObject file = new JsonObject();
+        file.addProperty("pack_version", read("manifest.json").getAsJsonObject("header").getAsJsonArray("version").asList().stream()
+            .map(JsonElement::getAsString).collect(Collectors.joining(".")));
         file.add("blocks", gson.toJsonTree(blocks));
         file.add("items", gson.toJsonTree(items));
         file.add("flat_items", gson.toJsonTree(flatItems)); // Separate, because these have no glint
@@ -491,7 +493,8 @@ public class DisplayModelRenderer implements Renderer {
         JsonParser.parseString(Resources.getAsText("held_items.json")).getAsJsonObject().asMap().forEach((pattern, hand) ->
             transforms.keySet().stream().filter(item -> item.matches(pattern)).forEach(item -> hands.add(item, hand)));
         file.add("hands", hands);
-        write("display_models.json", file);
+        // Not in the pack, only Geyser needs it. One entry per line, so that changes in the mappings are readable
+        Files.writeString(Path.of("display_models.json"), GSON.toJson(file).replace(",\"", ",\n\""));
     }
 
     private static <T> Map<T, Integer> number(Stream<T> values, int first) {

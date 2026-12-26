@@ -103,7 +103,7 @@ Geyser spawns `geysermc:item_display` and `geysermc:block_display`. They show a 
 
 Items that Java always draws as the same flat picture, and whose picture is the same in Bedrock, have a `texture_mesh`, which the client makes from the texture like for an item in a hand. They are in `flat_items` of `display_models.json`, because Geyser holds the items with a glint instead. Java only shows a few as an icon in some display contexts, like the trident. Those have an entry for each of these contexts, such as `trident/6`.
 
-Geyser only shows displays if the client has the same version of this pack as Geyser. The numbers of the models can change with every change to the models, textures or Java version, so raise the version in `manifest.json` with it.
+The build writes `display_models.json` next to the pack, and [GeyserMC/mappings](https://github.com/GeyserMC/mappings) has a copy for Geyser. The numbers of the models can change with every change to the models, textures or Java version. Then raise the version in `manifest.json`, build the pack, and copy `display_models.json` to the mappings, both together. Geyser only shows displays if the client has the version of the pack that is in this file.
 
 There is one render controller for each texture of a model and each material. Keep the materials fixed: the client copies the choice of a material for every bone of every geometry, so a list with one entry per block shape took 2.5 GB of memory. `controller.render.default` has to stay the first one: in every frame, the client goes through the geometries of the controllers until it finds the one called `default`.
 
