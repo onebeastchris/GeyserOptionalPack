@@ -14,6 +14,38 @@
     {"when": {"type": "right"}, "from": [1, 9, 1], "to": [16, 14, 15], "box_uv": [0, 0], "texture_size": 64, "without": "east", "texture": "#right"},
     {"when": {"type": "right"}, "from": [15, 7, 15], "to": [16, 11, 16], "box_uv": [0, 0], "texture_size": 64, "without": "east", "texture": "#right"}
   ],
+  "ender_chest": [
+    {"from": [1, 0, 1], "to": [15, 10, 15], "box_uv": [0, 19], "texture_size": 64, "texture": "#single"},
+    {"from": [1, 9, 1], "to": [15, 14, 15], "box_uv": [0, 0], "texture_size": 64, "texture": "#single"},
+    {"from": [7, 7, 15], "to": [9, 11, 16], "box_uv": [0, 0], "texture_size": 64, "texture": "#single"}
+  ],
+  "shulker_box": [
+    {"from": [0, 8, 0], "to": [16, 16, 16], "box_uv": [0, 28], "texture_size": 64, "texture": "#single"},
+    {"from": [0, 0, 0], "to": [16, 12, 16], "box_uv": [0, 0], "texture_size": 64, "texture": "#single"}
+  ],
+  "conduit": [{"from": [5, 5, 5], "to": [11, 11, 11], "box_uv": [0, 0], "texture_size": 32, "texture_height": 16, "texture": "entity/conduit/base"}],
+  "skeleton_skull": [{"from": [4, 8, 4], "to": [12, 16, 12], "box_uv": [0, 0], "texture_size": 64, "texture_height": 32, "texture": "entity/skeleton/skeleton"}],
+  "wither_skeleton_skull": [{"from": [4, 8, 4], "to": [12, 16, 12], "box_uv": [0, 0], "texture_size": 64, "texture_height": 32, "texture": "entity/skeleton/wither_skeleton"}],
+  "creeper_head": [{"from": [4, 8, 4], "to": [12, 16, 12], "box_uv": [0, 0], "texture_size": 64, "texture_height": 32, "texture": "entity/creeper/creeper"}],
+  "zombie_head": [{"from": [4, 8, 4], "to": [12, 16, 12], "box_uv": [0, 0], "texture_size": 64, "texture": "entity/zombie/zombie"}],
+  "player_head": [{"from": [4, 8, 4], "to": [12, 16, 12], "box_uv": [0, 0], "texture_size": 64, "texture": "entity/player/wide/steve"}],
+  "piglin_head": [
+    {"from": [3, 8, 4], "to": [13, 16, 12], "box_uv": [0, 0], "texture_size": 64, "texture": "entity/piglin/piglin"},
+    {"from": [6, 12, 3], "to": [10, 16, 4], "box_uv": [31, 1], "texture_size": 64, "texture": "entity/piglin/piglin"},
+    {"from": [10, 14, 3], "to": [11, 16, 4], "box_uv": [2, 4], "texture_size": 64, "texture": "entity/piglin/piglin"},
+    {"from": [5, 14, 3], "to": [6, 16, 4], "box_uv": [2, 0], "texture_size": 64, "texture": "entity/piglin/piglin"},
+    {"from": [12.5, 10, 6], "to": [13.5, 15, 10], "rotation": {"origin": [12.5, 10, 8], "z": -40.107}, "box_uv": [51, 6], "texture_size": 64, "texture": "entity/piglin/piglin"},
+    {"from": [2.5, 10, 6], "to": [3.5, 15, 10], "rotation": {"origin": [3.5, 10, 8], "z": 40.107}, "box_uv": [39, 6], "texture_size": 64, "texture": "entity/piglin/piglin"}
+  ],
+  "dragon_head": [
+    {"from": [3.5, 9.26, -10], "to": [12.5, 13.01, 2], "box_uv": [176, 44], "scale": 0.75, "texture_size": 256, "texture": "entity/enderdragon/dragon"},
+    {"from": [2, 4.01, 0.5], "to": [14, 16.01, 12.5], "box_uv": [112, 30], "scale": 0.75, "texture_size": 256, "texture": "entity/enderdragon/dragon"},
+    {"from": [4.25, 1.01, 5], "to": [5.75, 4.01, 9.5], "box_uv": [0, 0], "scale": 0.75, "texture_size": 256, "texture": "entity/enderdragon/dragon"},
+    {"from": [4.25, 7.76, -8.5], "to": [5.75, 9.26, -5.5], "box_uv": [112, 0], "scale": 0.75, "texture_size": 256, "texture": "entity/enderdragon/dragon"},
+    {"from": [10.25, 1.01, 5], "to": [11.75, 4.01, 9.5], "box_uv": [0, 0], "scale": 0.75, "texture_size": 256, "texture": "entity/enderdragon/dragon"},
+    {"from": [10.25, 7.76, -8.5], "to": [11.75, 9.26, -5.5], "box_uv": [112, 0], "scale": 0.75, "texture_size": 256, "texture": "entity/enderdragon/dragon"},
+    {"from": [3.5, 13.01, -10], "to": [12.5, 16.01, 2], "rotation": {"origin": [8, 13.01, 2], "x": 11.459}, "box_uv": [176, 65], "scale": 0.75, "texture_size": 256, "texture": "entity/enderdragon/dragon"}
+  ],
   "wall_banner": [
     {"from": [1.333, 12.333, 0.333], "to": [14.667, 13.667, 1.667], "faces": {
       "down": {"uv": [5.5, 11, 10.5, 10.5], "texture": "entity/banner/banner_base"},

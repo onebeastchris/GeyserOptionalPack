@@ -1,6 +1,6 @@
 {
   ".*_(axe|hoe|pickaxe|shovel|sword)|(blaze|breeze)_rod|(debug_)?stick|bamboo|bone|mace": 1,
-  "stone|(.*_)?glass_pane|structure_void|test_(instance_)?block|ender_chest|(.*_)?shulker_box|conduit|.*_(head|skull)": 2,
+  "stone|(.*_)?glass_pane|structure_void|test_(instance_)?block": 2,
   "(spectral_|tipped_)?arrow": 3,
   "fishing_rod|.*_on_a_stick": 4,
   "pointed_dripstone|sulfur_spike": 5,

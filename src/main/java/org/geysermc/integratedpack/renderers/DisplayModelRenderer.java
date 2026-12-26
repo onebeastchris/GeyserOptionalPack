@@ -51,6 +51,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Function;
@@ -78,7 +79,7 @@ public class DisplayModelRenderer implements Renderer {
      * @param animation the ticks per frame, plus 1000 times the number of frames, plus 100000 times a bit for each texture that
      * moves, or 0
      */
-    private record Look(List<JsonObject> models, List<String> textures, int x, int y, int tint, int animation) {
+    private record Look(List<JsonObject> models, List<String> textures, int x, float y, int tint, int animation) {
     }
 
     private BedrockTextures textures;
@@ -95,9 +96,10 @@ public class DisplayModelRenderer implements Renderer {
         Map<String, Map<String, Look>> blocks = convert("assets/minecraft/blockstates/", block -> blockLooks(new BlockStates(block)));
         Map<String, Look> items = convert("assets/minecraft/items/", item -> {
             List<Box> boxes = BlockStates.itemBoxes(item);
-            if (boxes.isEmpty()) {
-                // Java draws chests in code. Their items face south
-                return blocks.getOrDefault(item, Map.of()).get("facing=south,type=single");
+            if (BlockStates.isItemDrawnInCode(item)) {
+                // These look like the block in one of its states
+                return Stream.of("", "facing=up", "facing=south", "facing=south,type=single", "rotation=8")
+                    .map(blocks.getOrDefault(item, Map.of())::get).filter(Objects::nonNull).findFirst().orElse(null);
             }
             return isMissingTexture(boxes) ? null : look(boxes, 0, 0);
         });
@@ -191,7 +193,7 @@ public class DisplayModelRenderer implements Renderer {
     /**
      * @return null if there is nothing to see
      */
-    private Look look(List<Box> boxes, int x, int y) {
+    private Look look(List<Box> boxes, int x, float y) {
         Map<String, JsonObject> models = new LinkedHashMap<>();
         Map<String, String> paths = new LinkedHashMap<>();
         Set<String> cutOut = new HashSet<>();
@@ -469,7 +471,7 @@ public class DisplayModelRenderer implements Renderer {
     private static void writeLooks(Map<String, Map<String, Look>> blocks, Map<String, Look> items, Map<String, Look> flatItems, Map<List<JsonObject>, Integer> models, Map<List<String>, Integer> textures,
                                    Map<String, List<ItemTransform>> transforms, Map<List<ItemTransform>, Integer> transformNumbers) throws IOException {
         Gson gson = new GsonBuilder().registerTypeAdapter(Look.class, (JsonSerializer<Look>) (look, type, context) -> GSON.toJsonTree(
-            new int[] {models.get(look.models), textures.get(look.textures), look.x, look.y, look.tint, look.animation})).create();
+            List.of(models.get(look.models), textures.get(look.textures), look.x, look.y, look.tint, look.animation))).create();
         JsonObject file = new JsonObject();
         file.add("blocks", gson.toJsonTree(blocks));
         file.add("items", gson.toJsonTree(items));

@@ -84,7 +84,7 @@ public class BlockStates {
     /**
      * A model and how far to turn it.
      */
-    public record Part(String model, int x, int y, boolean lockUv) {
+    public record Part(String model, int x, float y, boolean lockUv) {
         public Part unturned() {
             return new Part(model, 0, 0, lockUv);
         }
@@ -93,8 +93,9 @@ public class BlockStates {
     public BlockStates(String block) {
         this.block = block;
         this.definition = read("blockstates/" + block);
-        // The client can hold ender chests, they are never double
-        this.codeModel = block.endsWith("_wall_banner") ? "wall_banner" : block.endsWith("chest") && !block.equals("ender_chest") ? "chest" : block;
+        // Ender chests are never double
+        this.codeModel = block.endsWith("_wall_banner") ? "wall_banner" : block.endsWith("chest") && !block.equals("ender_chest") ? "chest"
+            : block.endsWith("shulker_box") ? "shulker_box" : block.replace("_wall_", "_");
     }
 
     /**
@@ -102,15 +103,26 @@ public class BlockStates {
      */
     public Map<Map<String, String>, List<Part>> states() {
         Map<Map<String, String>, List<Part>> states = new LinkedHashMap<>();
-        if (codeModel.equals("chest") || codeModel.equals("wall_banner")) {
+        boolean isShulkerBox = codeModel.equals("shulker_box");
+        if (isHead() || isShulkerBox || codeModel.endsWith("chest") || codeModel.equals("wall_banner")) {
             // The files of these don't mention their states
             List<Map<String, String>> all = new ArrayList<>(List.of(Map.of()));
-            combine(all, "facing", DIRECTIONS);
+            if (isHead() && !isOnWall()) {
+                combine(all, "rotation", IntStream.range(0, 16).mapToObj(String::valueOf).toList());
+            } else {
+                combine(all, "facing", isShulkerBox ? List.of("south", "west", "north", "east", "up", "down") : DIRECTIONS);
+            }
             if (codeModel.equals("chest")) {
                 combine(all, "type", List.of("single", "left", "right"));
             }
             String model = choose(definition.getAsJsonObject("variants").get(""), SEED).model;
-            all.forEach(properties -> states.put(properties, List.of(new Part(model, 0, DIRECTIONS.indexOf(properties.get("facing")) * 90, false))));
+            for (Map<String, String> properties : all) {
+                String facing = properties.get("facing");
+                // Java's code turns the models of entities upside down
+                int x = isHead() || "up".equals(facing) ? 180 : isShulkerBox && !facing.equals("down") ? 90 : 0;
+                float y = facing == null ? (Integer.parseInt(properties.get("rotation")) * 22.5f + 180) % 360 : Math.max(0, DIRECTIONS.indexOf(facing)) * 90;
+                states.put(properties, List.of(new Part(model, x, y, false)));
+            }
             return states;
         }
         if (definition.has("variants")) {
@@ -144,6 +156,14 @@ public class BlockStates {
         }
         all.forEach(properties -> states.put(properties, parts(properties)));
         return states;
+    }
+
+    private boolean isHead() {
+        return CODE_MODELS.has(codeModel) && (block.endsWith("_head") || block.endsWith("_skull")); // Not piston heads
+    }
+
+    private boolean isOnWall() {
+        return block.contains("_wall_");
     }
 
     private static void combine(List<Map<String, String>> all, String property, Iterable<String> options) {
@@ -268,6 +288,10 @@ public class BlockStates {
         }
     }
 
+    public static boolean isItemDrawnInCode(String item) {
+        return read("items/" + item).toString().contains("minecraft:special");
+    }
+
     /**
      * The model of an item, which can depend on the display context.
      */
@@ -301,11 +325,11 @@ public class BlockStates {
             boxes.addAll(boxes(part, tints));
         }
         if (CODE_MODELS.has(codeModel)) {
-            Map<String, JsonElement> textures = codeModel.equals("chest") ? chestTextures() : Map.of();
+            Map<String, JsonElement> textures = codeModel.endsWith("chest") || codeModel.equals("shulker_box") ? itemTextures() : Map.of();
             for (JsonElement element : CODE_MODELS.getAsJsonArray(codeModel)) {
                 JsonObject box = element.getAsJsonObject();
                 if (!box.has("when") || matches(box.getAsJsonObject("when"), properties)) {
-                    boxes.add(box(box, textures, tints));
+                    boxes.add(isHead() && isOnWall() ? box(box, textures, tints).move(0, -4, 4) : box(box, textures, tints));
                 }
             }
         }
@@ -315,12 +339,12 @@ public class BlockStates {
     /**
      * Only the file of the item has the name.
      */
-    private Map<String, JsonElement> chestTextures() {
+    private Map<String, JsonElement> itemTextures() {
         JsonObject item = read("items/" + block).getAsJsonObject("model");
         if (item.has("fallback")) { // The others are for Christmas
             item = item.getAsJsonObject("fallback");
         }
-        String texture = "entity/chest/" + item.getAsJsonObject("model").get("texture").getAsString().replace("minecraft:", "");
+        String texture = (codeModel.equals("shulker_box") ? "entity/shulker/" : "entity/chest/") + item.getAsJsonObject("model").get("texture").getAsString().replace("minecraft:", "");
         return Map.of("single", new JsonPrimitive(texture), "left", new JsonPrimitive(texture + "_left"), "right", new JsonPrimitive(texture + "_right"));
     }
 
@@ -342,7 +366,7 @@ public class BlockStates {
             // Java draws an overlay over the same box, like on grass blocks
             boxes.add(boxes.stream().anyMatch(box::isSamePlace) ? box.grow(0.01f) : box);
         }
-        return boxes.stream().map(box -> box.turn(part.x, part.y, part.lockUv)).toList();
+        return boxes.stream().map(box -> box.turn(part.x, (int) part.y, part.lockUv)).toList();
     }
 
     /**
@@ -407,7 +431,8 @@ public class BlockStates {
      */
     private static JsonObject unfold(JsonObject element, float[] from, float[] to) {
         float[] start = floats(element.getAsJsonArray("box_uv"));
-        float width = to[0] - from[0], height = to[1] - from[1], depth = to[2] - from[2];
+        float scale = element.has("scale") ? element.get("scale").getAsFloat() : 1;
+        float width = (to[0] - from[0]) / scale, height = (to[1] - from[1]) / scale, depth = (to[2] - from[2]) / scale;
         float north = start[0] + depth, east = north + width, south = east + depth;
         float top = start[1] + depth, bottom = top + height;
         Map<String, float[]> uvs = Map.of(
@@ -421,8 +446,8 @@ public class BlockStates {
         JsonObject faces = new JsonObject();
         uvs.forEach((name, pixels) -> {
             JsonArray uv = new JsonArray();
-            for (float pixel : pixels) {
-                uv.add(pixel * 16 / element.get("texture_size").getAsInt());
+            for (int i = 0; i < 4; i++) {
+                uv.add(pixels[i] * 16 / element.get(i % 2 == 1 && element.has("texture_height") ? "texture_height" : "texture_size").getAsInt());
             }
             JsonObject face = new JsonObject();
             face.add("uv", uv);

@@ -71,7 +71,7 @@ public class BedrockTextures {
     private static final Set<String> OTHER_STYLE = Set.of("block/bamboo_large_leaves", "block/bamboo_small_leaves", "block/bubble_coral_block",
         "block/cocoa_stage2", "block/frogspawn", "block/kelp", "block/kelp_plant", "block/redstone_dust_dot", "block/redstone_torch",
         "block/respawn_anchor_top", "block/scaffolding_side", "block/soul_fire_1", "block/water_still",
-        "entity/chest/copper_weathered_left");
+        "entity/chest/copper_weathered_left", "entity/player/wide/steve");
 
     /**
      * @param frame the first frame

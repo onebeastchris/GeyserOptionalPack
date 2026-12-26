@@ -97,7 +97,7 @@ The geometry of the evoker was also slightly modified to include the hat of the 
 
 ### Item and block displays
 
-Geyser spawns `geysermc:item_display` and `geysermc:block_display`. They show a model from this pack, or hold the item in the main hand if there is none: flat items with a glint or changing pictures, custom content, blocks whose textures Bedrock lacks, and most blocks that Java draws in code, such as heads and shulker boxes.
+Geyser spawns `geysermc:item_display` and `geysermc:block_display`. They show a model from this pack, or hold the item in the main hand if there is none: flat items with a glint or changing pictures, custom content, blocks whose textures Bedrock lacks, golem statues, decorated pots and banners. `code_models.json` has the boxes of the other blocks that Java draws in code.
 
 `DisplayModelRenderer` makes the models from Java's block states, block models and item models, with Bedrock's own block textures. Bedrock draws a geometry with only one texture and material, so a model has one geometry for each pair of them. `display_models.json` tells Geyser which model, textures, turn, tint and animation belong to a block state or item.
 
