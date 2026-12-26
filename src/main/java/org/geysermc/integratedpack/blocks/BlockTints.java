@@ -53,7 +53,7 @@ final class BlockTints {
         if (index != 0) {
             return NONE;
         }
-        return switch (block) {
+        return switch (block.replace("_wall_banner", "_banner")) {
             case "vine", "oak_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves", "mangrove_leaves" -> 0x48B518;
             case "spruce_leaves" -> 0x619961;
             case "birch_leaves" -> 0x80A755;
@@ -69,22 +69,22 @@ final class BlockTints {
                 float power = Integer.parseInt(properties.get("power")) / 15f;
                 yield part(power * 0.6f + (power > 0 ? 0.4f : 0.3f)) << 16 | part(power * power * 0.7f - 0.5f) << 8 | part(power * power * 0.6f - 0.7f);
             }
-            case "white_wall_banner" -> 0xF9FFFE;
-            case "orange_wall_banner" -> 0xF9801D;
-            case "magenta_wall_banner" -> 0xC74EBD;
-            case "light_blue_wall_banner" -> 0x3AB3DA;
-            case "yellow_wall_banner" -> 0xFED83D;
-            case "lime_wall_banner" -> 0x80C71F;
-            case "pink_wall_banner" -> 0xF38BAA;
-            case "gray_wall_banner" -> 0x474F52;
-            case "light_gray_wall_banner" -> 0x9D9D97;
-            case "cyan_wall_banner" -> 0x169C9C;
-            case "purple_wall_banner" -> 0x8932B8;
-            case "blue_wall_banner" -> 0x3C44AA;
-            case "brown_wall_banner" -> 0x835432;
-            case "green_wall_banner" -> 0x5E7C16;
-            case "red_wall_banner" -> 0xB02E26;
-            case "black_wall_banner" -> 0x1D1D21;
+            case "white_banner" -> 0xF9FFFE;
+            case "orange_banner" -> 0xF9801D;
+            case "magenta_banner" -> 0xC74EBD;
+            case "light_blue_banner" -> 0x3AB3DA;
+            case "yellow_banner" -> 0xFED83D;
+            case "lime_banner" -> 0x80C71F;
+            case "pink_banner" -> 0xF38BAA;
+            case "gray_banner" -> 0x474F52;
+            case "light_gray_banner" -> 0x9D9D97;
+            case "cyan_banner" -> 0x169C9C;
+            case "purple_banner" -> 0x8932B8;
+            case "blue_banner" -> 0x3C44AA;
+            case "brown_banner" -> 0x835432;
+            case "green_banner" -> 0x5E7C16;
+            case "red_banner" -> 0xB02E26;
+            case "black_banner" -> 0x1D1D21;
             case "bamboo_sapling", "cherry_leaves", "lava_cauldron", "pale_oak_leaves", "powder_snow_cauldron", "stonecutter", "sugar_cane", "water_cauldron" -> NONE;
             default -> throw new IllegalArgumentException("Look up the color of " + block + " in Java's BlockColors");
         };

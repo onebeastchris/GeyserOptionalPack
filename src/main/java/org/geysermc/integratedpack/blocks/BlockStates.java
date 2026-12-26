@@ -94,7 +94,7 @@ public class BlockStates {
         this.block = block;
         this.definition = read("blockstates/" + block);
         // Ender chests are never double
-        this.codeModel = block.endsWith("_wall_banner") ? "wall_banner" : block.endsWith("chest") && !block.equals("ender_chest") ? "chest"
+        this.codeModel = block.endsWith("_wall_banner") ? "wall_banner" : block.endsWith("_banner") ? "banner" : block.endsWith("chest") && !block.equals("ender_chest") ? "chest"
             : block.endsWith("shulker_box") ? "shulker_box" : block.replace("_wall_", "_");
     }
 
@@ -104,10 +104,11 @@ public class BlockStates {
     public Map<Map<String, String>, List<Part>> states() {
         Map<Map<String, String>, List<Part>> states = new LinkedHashMap<>();
         boolean isShulkerBox = codeModel.equals("shulker_box");
-        if (isHead() || isShulkerBox || codeModel.endsWith("chest") || codeModel.equals("wall_banner")) {
+        boolean isBanner = codeModel.endsWith("banner");
+        if (isHead() || isShulkerBox || isBanner || codeModel.endsWith("chest") || codeModel.equals("decorated_pot")) {
             // The files of these don't mention their states
             List<Map<String, String>> all = new ArrayList<>(List.of(Map.of()));
-            if (isHead() && !isOnWall()) {
+            if ((isHead() || isBanner) && !isOnWall()) {
                 combine(all, "rotation", IntStream.range(0, 16).mapToObj(String::valueOf).toList());
             } else {
                 combine(all, "facing", isShulkerBox ? List.of("south", "west", "north", "east", "up", "down") : DIRECTIONS);
@@ -119,8 +120,8 @@ public class BlockStates {
             for (Map<String, String> properties : all) {
                 String facing = properties.get("facing");
                 // Java's code turns the models of entities upside down
-                int x = isHead() || "up".equals(facing) ? 180 : isShulkerBox && !facing.equals("down") ? 90 : 0;
-                float y = facing == null ? (Integer.parseInt(properties.get("rotation")) * 22.5f + 180) % 360 : Math.max(0, DIRECTIONS.indexOf(facing)) * 90;
+                int x = isHead() || isBanner || "up".equals(facing) ? 180 : isShulkerBox && !facing.equals("down") ? 90 : 0;
+                float y = facing == null ? (Integer.parseInt(properties.get("rotation")) * 22.5f + (isHead() ? 180 : 0)) % 360 : Math.max(0, DIRECTIONS.indexOf(facing)) * 90;
                 states.put(properties, List.of(new Part(model, x, y, false)));
             }
             return states;
@@ -432,7 +433,8 @@ public class BlockStates {
     private static JsonObject unfold(JsonObject element, float[] from, float[] to) {
         float[] start = floats(element.getAsJsonArray("box_uv"));
         float scale = element.has("scale") ? element.get("scale").getAsFloat() : 1;
-        float width = (to[0] - from[0]) / scale, height = (to[1] - from[1]) / scale, depth = (to[2] - from[2]) / scale;
+        // Java makes some boxes a bit larger or smaller, but not their textures
+        int width = Math.round((to[0] - from[0]) / scale), height = Math.round((to[1] - from[1]) / scale), depth = Math.round((to[2] - from[2]) / scale);
         float north = start[0] + depth, east = north + width, south = east + depth;
         float top = start[1] + depth, bottom = top + height;
         Map<String, float[]> uvs = Map.of(
@@ -452,6 +454,9 @@ public class BlockStates {
             JsonObject face = new JsonObject();
             face.add("uv", uv);
             face.add("texture", element.get("texture"));
+            if (element.has("tintindex")) {
+                face.add("tintindex", element.get("tintindex"));
+            }
             faces.add(name, face);
         });
         if (element.has("without")) {

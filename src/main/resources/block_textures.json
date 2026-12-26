@@ -45,6 +45,7 @@
   "entity/(skeleton|creeper|zombie)/(.*)": ["textures/entity/skulls/$2"],
   "entity/player/wide/steve": ["textures/entity/steve"],
   "entity/enderdragon/dragon": ["textures/entity/dragon/dragon"],
+  "entity/decorated_pot/(.*)": ["textures/blocks/$1"],
   "entity/conduit/base": ["textures/blocks/conduit_base"],
   "entity/bell/bell_body": ["textures/entity/bell/bell"],
   "entity/enchantment/(enchanting_table_book)": ["textures/entity/$1"]

@@ -96,6 +96,9 @@ public class DisplayModelRenderer implements Renderer {
         Map<String, Map<String, Look>> blocks = convert("assets/minecraft/blockstates/", block -> blockLooks(new BlockStates(block)));
         Map<String, Look> items = convert("assets/minecraft/items/", item -> {
             List<Box> boxes = BlockStates.itemBoxes(item);
+            if (item.endsWith("_banner") || item.equals("decorated_pot")) {
+                return null; // Only the client can draw patterns and sherds
+            }
             if (BlockStates.isItemDrawnInCode(item)) {
                 // These look like the block in one of its states
                 return Stream.of("", "facing=up", "facing=south", "facing=south,type=single", "rotation=8")

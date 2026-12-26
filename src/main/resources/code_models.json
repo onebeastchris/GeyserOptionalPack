@@ -46,23 +46,26 @@
     {"from": [10.25, 7.76, -8.5], "to": [11.75, 9.26, -5.5], "box_uv": [112, 0], "scale": 0.75, "texture_size": 256, "texture": "entity/enderdragon/dragon"},
     {"from": [3.5, 13.01, -10], "to": [12.5, 16.01, 2], "rotation": {"origin": [8, 13.01, 2], "x": 11.459}, "box_uv": [176, 65], "scale": 0.75, "texture_size": 256, "texture": "entity/enderdragon/dragon"}
   ],
+  "banner": [
+    {"from": [1.333, -13.333, 7.333], "to": [14.667, -12, 8.667], "box_uv": [0, 42], "texture_size": 64, "scale": 0.6667, "texture": "entity/banner/banner_base"},
+    {"from": [7.333, -12, 7.333], "to": [8.667, 16, 8.667], "box_uv": [44, 0], "texture_size": 64, "scale": 0.6667, "texture": "entity/banner/banner_base"},
+    {"from": [1.333, -13.333, 6.667], "to": [14.667, 13.333, 7.333], "rotation": {"origin": [8, -13.333, 8], "x": -0.45}, "box_uv": [0, 0], "texture_size": 64, "scale": 0.6667, "texture": "entity/banner/banner_base", "tintindex": 0}
+  ],
   "wall_banner": [
-    {"from": [1.333, 12.333, 0.333], "to": [14.667, 13.667, 1.667], "faces": {
-      "down": {"uv": [5.5, 11, 10.5, 10.5], "texture": "entity/banner/banner_base"},
-      "up": {"uv": [0.5, 10.5, 5.5, 11], "texture": "entity/banner/banner_base"},
-      "west": {"uv": [0, 11, 0.5, 11.5], "texture": "entity/banner/banner_base"},
-      "south": {"uv": [0.5, 11, 5.5, 11.5], "texture": "entity/banner/banner_base"},
-      "east": {"uv": [5.5, 11, 6, 11.5], "texture": "entity/banner/banner_base"},
-      "north": {"uv": [6, 11, 11, 11.5], "texture": "entity/banner/banner_base"}
+    {"from": [1.333, 2.333, 14.333], "to": [14.667, 3.667, 15.667], "box_uv": [0, 42], "texture_size": 64, "scale": 0.6667, "texture": "entity/banner/banner_base"},
+    {"from": [1.333, 2.333, 13.667], "to": [14.667, 29, 14.333], "rotation": {"origin": [8, 2.333, 15], "x": -0.45}, "box_uv": [0, 0], "texture_size": 64, "scale": 0.6667, "texture": "entity/banner/banner_base", "tintindex": 0}
+  ],
+  "decorated_pot": [
+    {"from": [1, 0, 1], "to": [15, 16, 15], "faces": {
+      "north": {"uv": [1, 0, 15, 16], "texture": "entity/decorated_pot/decorated_pot_side"},
+      "south": {"uv": [1, 0, 15, 16], "texture": "entity/decorated_pot/decorated_pot_side"},
+      "west": {"uv": [1, 0, 15, 16], "texture": "entity/decorated_pot/decorated_pot_side"},
+      "east": {"uv": [1, 0, 15, 16], "texture": "entity/decorated_pot/decorated_pot_side"}
     }},
-    {"from": [1.333, -13, 1.667], "to": [14.667, 13.667, 2.333], "rotation": {"origin": [8, 13.667, 1], "x": -0.45}, "faces": {
-      "down": {"uv": [5.25, 0.25, 10.25, 0], "texture": "entity/banner/banner_base", "tintindex": 0},
-      "up": {"uv": [0.25, 0, 5.25, 0.25], "texture": "entity/banner/banner_base", "tintindex": 0},
-      "west": {"uv": [0, 0.25, 0.25, 10.25], "texture": "entity/banner/banner_base", "tintindex": 0},
-      "south": {"uv": [0.25, 0.25, 5.25, 10.25], "texture": "entity/banner/banner_base", "tintindex": 0},
-      "east": {"uv": [5.25, 0.25, 5.5, 10.25], "texture": "entity/banner/banner_base", "tintindex": 0},
-      "north": {"uv": [5.5, 0.25, 10.5, 10.25], "texture": "entity/banner/banner_base", "tintindex": 0}
-    }}
+    {"from": [1, 0, 1], "to": [15, 0, 15], "rotation": {"origin": [8, 0, 8], "y": 180}, "box_uv": [-14, 13], "texture_size": 32, "texture": "entity/decorated_pot/decorated_pot_base"},
+    {"from": [1, 16, 1], "to": [15, 16, 15], "rotation": {"origin": [8, 16, 8], "y": 180}, "box_uv": [-14, 13], "texture_size": 32, "texture": "entity/decorated_pot/decorated_pot_base"},
+    {"from": [4.8, 15.8, 4.8], "to": [11.2, 17.2, 11.2], "rotation": {"origin": [8, 16.5, 8], "z": 180}, "box_uv": [0, 5], "texture_size": 32, "texture": "entity/decorated_pot/decorated_pot_base"},
+    {"from": [4.1, 17.1, 4.1], "to": [11.9, 19.9, 11.9], "rotation": {"origin": [8, 18.5, 8], "z": 180}, "box_uv": [0, 0], "texture_size": 32, "texture": "entity/decorated_pot/decorated_pot_base"}
   ],
   "enchanting_table": [
     {"from": [2, 12, 3], "to": [8, 12, 13], "faces": {
