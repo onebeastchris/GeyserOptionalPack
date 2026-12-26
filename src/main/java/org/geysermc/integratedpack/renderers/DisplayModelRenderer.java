@@ -34,6 +34,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSerializer;
 import org.geysermc.integratedpack.IntegratedPack;
 import org.geysermc.integratedpack.JavaResources;
+import org.geysermc.integratedpack.Resources;
 import org.geysermc.integratedpack.blocks.BedrockTextures;
 import org.geysermc.integratedpack.blocks.BlockStates;
 import org.geysermc.integratedpack.blocks.Box;
@@ -94,6 +95,10 @@ public class DisplayModelRenderer implements Renderer {
         Map<String, Map<String, Look>> blocks = convert("assets/minecraft/blockstates/", block -> blockLooks(new BlockStates(block)));
         Map<String, Look> items = convert("assets/minecraft/items/", item -> {
             List<Box> boxes = BlockStates.itemBoxes(item);
+            if (boxes.isEmpty()) {
+                // Java draws chests in code. Their items face south
+                return blocks.getOrDefault(item, Map.of()).get("facing=south,type=single");
+            }
             return isMissingTexture(boxes) ? null : look(boxes, 0, 0);
         });
         Map<String, Look> flatItems = convert("assets/minecraft/items/", item -> flatLook(item, "none"));
@@ -472,6 +477,10 @@ public class DisplayModelRenderer implements Renderer {
         JsonObject transformJson = new JsonObject();
         transforms.forEach((item, contexts) -> transformJson.addProperty(item, transformNumbers.get(contexts)));
         file.add("transforms", transformJson);
+        JsonObject hands = new JsonObject();
+        JsonParser.parseString(Resources.getAsText("held_items.json")).getAsJsonObject().asMap().forEach((pattern, hand) ->
+            transforms.keySet().stream().filter(item -> item.matches(pattern)).forEach(item -> hands.add(item, hand)));
+        file.add("hands", hands);
         write("display_models.json", file);
     }
 

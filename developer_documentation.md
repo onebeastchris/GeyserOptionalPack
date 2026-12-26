@@ -122,7 +122,7 @@ If the build warns that Bedrock doesn't have a texture, add its name to `block_t
 | `model` | how far the model has to be turned, and moved if it's held | `transform` |
 | `rightitem` | undoes how the client holds an item, from reverse engineering | `hand` |
 
-The `item` and `hand` animations are lookup tables: `anim_time_update` picks the keyframe. The keys of `hand` are the ordinals of `ItemDisplay.Hand` in Geyser. The keys of `item` are the Java display context id plus 10 times the number of the item in `transforms` of `display_models.json`. The build writes them from the `display` of Java's item models.
+The `item` and `hand` animations are lookup tables: `anim_time_update` picks the keyframe. The keys of `hand` are the numbers in `held_items.json`: how the client holds the items that match a regular expression, if it has to. All others are held flat. `stone` stands for all custom blocks. The keys of `item` are the Java display context id plus 10 times the number of the item in `transforms` of `display_models.json`. The build writes them from the `display` of Java's item models.
 
 `pre_animation` interpolates like Java does. It only reads the transformation and the model when Geyser changes `geysermc:revision`. `item_display.entity.json` is made from `block_display.entity.json` when the pack is built.
 
