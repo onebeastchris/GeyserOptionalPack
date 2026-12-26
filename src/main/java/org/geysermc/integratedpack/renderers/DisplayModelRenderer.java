@@ -99,6 +99,11 @@ public class DisplayModelRenderer implements Renderer {
             if (item.endsWith("_banner") || item.equals("decorated_pot")) {
                 return null; // Only the client can draw patterns and sherds
             }
+            if (item.endsWith("_golem_statue")) {
+                // Java turns these upside down as an item, and their display transforms turn them back in most contexts
+                List<Box> statue = new BlockStates(item).boxes(List.of(), Map.of("copper_golem_pose", "standing"));
+                return look(statue.stream().map(box -> box.move(0, 8, 0)).toList(), 0, 180);
+            }
             if (BlockStates.isItemDrawnInCode(item)) {
                 // These look like the block in one of its states
                 return Stream.of("", "facing=up", "facing=south", "facing=south,type=single", "rotation=8")

@@ -97,7 +97,7 @@ The geometry of the evoker was also slightly modified to include the hat of the 
 
 ### Item and block displays
 
-Geyser spawns `geysermc:item_display` and `geysermc:block_display`. They show a model from this pack, or hold the item in the main hand if there is none: flat items with a glint or changing pictures, custom content, blocks whose textures Bedrock lacks, golem statues, and decorated pots and banners as items, because only the client can draw sherds and patterns. `code_models.json` has the boxes of the other blocks that Java draws in code.
+Geyser spawns `geysermc:item_display` and `geysermc:block_display`. They show a model from this pack, or hold the item in the main hand if there is none: flat items with a glint or changing pictures, custom content, blocks whose textures Bedrock lacks, and items that only the client can draw, like shields, banners with patterns and decorated pots with sherds.
 
 `DisplayModelRenderer` makes the models from Java's block states, block models and item models, with Bedrock's own block textures. Bedrock draws a geometry with only one texture and material, so a model has one geometry for each pair of them. `display_models.json` tells Geyser which model, textures, turn, tint and animation belong to a block state or item.
 
@@ -109,7 +109,7 @@ There is one render controller for each texture of a model and each material. Ke
 
 Java's brightness override arrives in `geysermc:billboard`: the billboard, plus 4 times (1 + block light + 16 times sky light), or plus 0 without an override. A display with an override uses the `_lit` copies of the render controllers, which ignore the light of the world and take `v.brightness` instead. `pre_animation` works that out like Java's light map in the overworld, as one number: the colours of block light and of the night sky are missing. Held items keep the light of the world.
 
-What Java draws in code but Bedrock can't hold, like the body of a bell, double chests and wall banners, is in `code_models.json`. It has the format of Java's models, and `box_uv` for a box that Java's code unfolds.
+What Java draws in code, like chests, heads and golem statues, is in `code_models.json`. It has the format of Java's models, and `box_uv` for a box that Java's code unfolds. `scale` is how much Java shrinks the model.
 
 If the build warns that Bedrock doesn't have a texture, add its name to `block_textures.json`. The keys are regular expressions for Java's names, and an empty list means that Bedrock really doesn't have it. If the build warns that a texture looks different and it's only drawn in another style, add it to `OTHER_STYLE` in `BedrockTextures`. The build stops if Java tints a block that `BlockTints` doesn't know.
 
@@ -119,10 +119,10 @@ If the build warns that Bedrock doesn't have a texture, add its name to `block_t
 | `left` | translation, left rotation and scale | `transform` |
 | `right` | right rotation | `transform` |
 | `placement` | item display context, or a block display's corner | `item` / `block` |
-| `model` | how far the model has to be turned, and moved if it's held | `transform` |
+| `model` | how far the model has to be turned | `transform` |
 | `rightitem` | undoes how the client holds an item, from reverse engineering | `hand` |
 
-The `item` and `hand` animations are lookup tables: `anim_time_update` picks the keyframe. The keys of `hand` are the numbers in `held_items.json`: how the client holds the items that match a regular expression, if it has to. All others are held flat. `stone` stands for all custom blocks. The keys of `item` are the Java display context id plus 10 times the number of the item in `transforms` of `display_models.json`. The build writes them from the `display` of Java's item models.
+The `item` and `hand` animations are lookup tables: `anim_time_update` picks the keyframe. The keys of `hand` are the numbers in `held_items.json`: how the client holds the items that match a regular expression, if it has to. All others are held flat. `stone` stands for all custom blocks, and `player_head` for heads with a skin, which are custom blocks too. The keys of `item` are the Java display context id plus 10 times the number of the item in `transforms` of `display_models.json`. The build writes them from the `display` of Java's item models.
 
 `pre_animation` interpolates like Java does. It only reads the transformation and the model when Geyser changes `geysermc:revision`. `item_display.entity.json` is made from `block_display.entity.json` when the pack is built.
 

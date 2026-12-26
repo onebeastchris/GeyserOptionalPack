@@ -41,7 +41,7 @@
   "entity/chest/(.*)": ["textures/entity/chest/$1"],
   "entity/shulker/shulker": ["textures/entity/shulker/shulker_undyed"],
   "entity/shulker/shulker_light_gray": ["textures/entity/shulker/shulker_silver"],
-  "entity/(shulker|piglin)/(.*)": ["textures/entity/$1/$2"],
+  "entity/(shulker|piglin|copper_golem)/(.*)": ["textures/entity/$1/$2"],
   "entity/(skeleton|creeper|zombie)/(.*)": ["textures/entity/skulls/$2"],
   "entity/player/wide/steve": ["textures/entity/steve"],
   "entity/enderdragon/dragon": ["textures/entity/dragon/dragon"],

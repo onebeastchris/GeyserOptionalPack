@@ -89,7 +89,7 @@ public record Box(float[] from, float[] to, float[] rotation, float[] origin, Ma
         return new Box(newFrom, newTo, turn(rotation, ZERO, x, y), turn(origin, CENTER, x, y), newFaces);
     }
 
-    Box move(float x, float y, float z) {
+    public Box move(float x, float y, float z) {
         return new Box(new float[] {from[0] + x, from[1] + y, from[2] + z}, new float[] {to[0] + x, to[1] + y, to[2] + z},
             rotation, new float[] {origin[0] + x, origin[1] + y, origin[2] + z}, faces);
     }

@@ -95,7 +95,7 @@ public class BlockStates {
         this.definition = read("blockstates/" + block);
         // Ender chests are never double
         this.codeModel = block.endsWith("_wall_banner") ? "wall_banner" : block.endsWith("_banner") ? "banner" : block.endsWith("chest") && !block.equals("ender_chest") ? "chest"
-            : block.endsWith("shulker_box") ? "shulker_box" : block.replace("_wall_", "_");
+            : block.endsWith("shulker_box") ? "shulker_box" : block.endsWith("copper_golem_statue") ? "copper_golem_statue" : block.replace("_wall_", "_");
     }
 
     /**
@@ -105,7 +105,8 @@ public class BlockStates {
         Map<Map<String, String>, List<Part>> states = new LinkedHashMap<>();
         boolean isShulkerBox = codeModel.equals("shulker_box");
         boolean isBanner = codeModel.endsWith("banner");
-        if (isHead() || isShulkerBox || isBanner || codeModel.endsWith("chest") || codeModel.equals("decorated_pot")) {
+        boolean isStatue = codeModel.equals("copper_golem_statue");
+        if (isHead() || isShulkerBox || isBanner || isStatue || codeModel.endsWith("chest") || codeModel.equals("decorated_pot")) {
             // The files of these don't mention their states
             List<Map<String, String>> all = new ArrayList<>(List.of(Map.of()));
             if ((isHead() || isBanner) && !isOnWall()) {
@@ -116,11 +117,14 @@ public class BlockStates {
             if (codeModel.equals("chest")) {
                 combine(all, "type", List.of("single", "left", "right"));
             }
+            if (isStatue) {
+                combine(all, "copper_golem_pose", List.of("standing", "sitting", "running", "star"));
+            }
             String model = choose(definition.getAsJsonObject("variants").get(""), SEED).model;
             for (Map<String, String> properties : all) {
                 String facing = properties.get("facing");
                 // Java's code turns the models of entities upside down
-                int x = isHead() || isBanner || "up".equals(facing) ? 180 : isShulkerBox && !facing.equals("down") ? 90 : 0;
+                int x = isHead() || isBanner || isStatue || "up".equals(facing) ? 180 : isShulkerBox && !facing.equals("down") ? 90 : 0;
                 float y = facing == null ? (Integer.parseInt(properties.get("rotation")) * 22.5f + (isHead() ? 180 : 0)) % 360 : Math.max(0, DIRECTIONS.indexOf(facing)) * 90;
                 states.put(properties, List.of(new Part(model, x, y, false)));
             }
@@ -326,7 +330,7 @@ public class BlockStates {
             boxes.addAll(boxes(part, tints));
         }
         if (CODE_MODELS.has(codeModel)) {
-            Map<String, JsonElement> textures = codeModel.endsWith("chest") || codeModel.equals("shulker_box") ? itemTextures() : Map.of();
+            Map<String, JsonElement> textures = Set.of("chest", "ender_chest", "shulker_box", "copper_golem_statue").contains(codeModel) ? itemTextures() : Map.of();
             for (JsonElement element : CODE_MODELS.getAsJsonArray(codeModel)) {
                 JsonObject box = element.getAsJsonObject();
                 if (!box.has("when") || matches(box.getAsJsonObject("when"), properties)) {
@@ -345,7 +349,12 @@ public class BlockStates {
         if (item.has("fallback")) { // The others are for Christmas
             item = item.getAsJsonObject("fallback");
         }
-        String texture = (codeModel.equals("shulker_box") ? "entity/shulker/" : "entity/chest/") + item.getAsJsonObject("model").get("texture").getAsString().replace("minecraft:", "");
+        String texture = item.getAsJsonObject("model").get("texture").getAsString().replace("minecraft:", "");
+        if (codeModel.equals("copper_golem_statue")) {
+            texture = texture.replace("textures/", "").replace(".png", "");
+        } else {
+            texture = (codeModel.equals("shulker_box") ? "entity/shulker/" : "entity/chest/") + texture;
+        }
         return Map.of("single", new JsonPrimitive(texture), "left", new JsonPrimitive(texture + "_left"), "right", new JsonPrimitive(texture + "_right"));
     }
 
