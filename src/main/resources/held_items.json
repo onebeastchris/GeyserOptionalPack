@@ -9,8 +9,7 @@
   "shield": 8,
   "trident": 9,
   ".*_spear": 10,
-  "spyglass": 11,
   ".*_banner": 12,
   "player_head": 13,
-  "decorated_pot": 14
+  "decorated_pot": 11
 }

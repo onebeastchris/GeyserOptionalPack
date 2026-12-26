@@ -32,7 +32,7 @@
   "block/weeping_vines(.*)": ["textures/blocks/weeping_vines$1"],
   "block/tripwire_hook": ["textures/blocks/trip_wire_source"],
   "block/test_(block_.*|instance_block)": [],
-  "item/spyglass_model": [],
+  "item/spyglass_model": ["textures/entity/spyglass"],
   "entity/banner/banner_base": ["textures/entity/banner/banner_base"],
   "entity/chest/normal_(left|right)": ["textures/entity/chest/double_normal"],
   "entity/chest/copper": ["textures/entity/chest/copper_default"],

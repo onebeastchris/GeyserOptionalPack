@@ -315,6 +315,9 @@ public class BlockStates {
      */
     public static String flatTexture(String item, String context) {
         JsonObject json = itemModel(item, context);
+        if (json.has("on_false") && json.get("property").getAsString().matches("minecraft:(using_item|fishing_rod/cast)")) {
+            json = json.getAsJsonObject("on_false"); // Nobody uses the item of a display
+        }
         if (!json.get("type").getAsString().equals("minecraft:model") || json.has("tints")) {
             return null;
         }
