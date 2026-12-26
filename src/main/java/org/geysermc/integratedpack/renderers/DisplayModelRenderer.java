@@ -134,8 +134,7 @@ public class DisplayModelRenderer implements Renderer {
         JsonArray controllers = writeRenderControllers(models, textures, geometries, paths);
         writeEntities(geometries.size(), paths.keySet(), controllers);
         writeLooks(blocks, items, flatItems, number(models.stream(), 1), number(textures.stream(), 0), transforms, transformNumbers);
-        info("Converted " + models.size() + " models with " + paths.size() + " textures for " + blocks.size() + " blocks, " + items.size()
-            + " items and " + flatItems.size() + " flat items");
+        info("Converted " + models.size() + " models with " + paths.size() + " textures for " + blocks.size() + " blocks and " + items.size() + " items");
     }
 
     /**
@@ -367,16 +366,17 @@ public class DisplayModelRenderer implements Renderer {
                 if (!used.contains(true)) {
                     continue;
                 }
+                // shortcut: animated textures stay on their first frame while the item has a glint, revisit if Bedrock can move both
                 JsonObject controller = JsonParser.parseString("""
                     {
                       "arrays": {"geometries": {}, "textures": {}},
                       "geometry": "Array.models[v.model - %d]",
-                      "materials": [{"*": "Material.%s"}],
-                      "textures": ["Array.textures[v.textures - %d]"],
+                      "materials": [{"*": "q.is_enchanted ? Material.%s_glint : Material.%s"}],
+                      "textures": ["Array.textures[v.textures - %d]", "Texture.glint"],
                       "color": {"r": "v.red", "g": "v.green", "b": "v.blue", "a": 1},
                       "uv_anim": {"offset": [0, "v.frame * math.mod(math.floor(v.animated / %d), 2)"], "scale": [1, 1]}
                     }
-                    """.formatted(firstModel, MATERIALS.get(material), textures.size() - slotTextures.size(), 1 << slot)).getAsJsonObject();
+                    """.formatted(firstModel, MATERIALS.get(material), MATERIALS.get(material), textures.size() - slotTextures.size(), 1 << slot)).getAsJsonObject();
                 JsonObject arrays = controller.getAsJsonObject("arrays");
                 arrays.getAsJsonObject("geometries").add("Array.models", GSON.toJsonTree(slotModels.stream().map(list -> list.get(slot))
                     .map(model -> material(model) == material ? "Geometry.m" + geometries.get(model) : "Geometry.default").toList()));
@@ -484,12 +484,13 @@ public class DisplayModelRenderer implements Renderer {
         file.addProperty("pack_version", read("manifest.json").getAsJsonObject("header").getAsJsonArray("version").asList().stream()
             .map(JsonElement::getAsString).collect(Collectors.joining(".")));
         file.add("blocks", gson.toJsonTree(blocks));
+        JsonObject hands = new JsonObject();
+        items.keySet().forEach(item -> hands.addProperty(item, 2)); // Older clients miss some of the textures and hold these like a block
+        items.putAll(flatItems);
         file.add("items", gson.toJsonTree(items));
-        file.add("flat_items", gson.toJsonTree(flatItems)); // Separate, because these have no glint
         JsonObject transformJson = new JsonObject();
         transforms.forEach((item, contexts) -> transformJson.addProperty(item, transformNumbers.get(contexts)));
         file.add("transforms", transformJson);
-        JsonObject hands = new JsonObject();
         JsonParser.parseString(Resources.getAsText("held_items.json")).getAsJsonObject().asMap().forEach((pattern, hand) ->
             transforms.keySet().stream().filter(item -> item.matches(pattern)).forEach(item -> hands.add(item, hand)));
         file.add("hands", hands);

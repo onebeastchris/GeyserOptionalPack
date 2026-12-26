@@ -1,15 +1,13 @@
 {
-  ".*_(axe|hoe|pickaxe|shovel|sword)|(blaze|breeze)_rod|(debug_)?stick|bamboo|bone|mace": 1,
-  "stone|(.*_)?glass_pane|structure_void|test_(instance_)?block": 2,
-  "(spectral_|tipped_)?arrow": 3,
-  "fishing_rod|.*_on_a_stick": 4,
+  "stick": 1,
+  "stone|structure_void|test_(instance_)?block": 2,
+  "(spectral|tipped)_arrow": 3,
+  "player_head": 4,
   "pointed_dripstone|sulfur_spike": 5,
-  "bow": 6,
+  "decorated_pot": 6,
   "crossbow": 7,
   "shield": 8,
   "trident": 9,
   ".*_spear": 10,
-  ".*_banner": 12,
-  "player_head": 13,
-  "decorated_pot": 11
+  ".*_banner": 11
 }

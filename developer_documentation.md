@@ -97,15 +97,17 @@ The geometry of the evoker was also slightly modified to include the hat of the 
 
 ### Item and block displays
 
-Geyser spawns `geysermc:item_display` and `geysermc:block_display`. They show a model from this pack, or hold the item in the main hand if there is none: flat items with a glint or changing pictures, custom content, blocks whose textures Bedrock lacks, and items that only the client can draw, like shields, banners with patterns and decorated pots with sherds.
+Geyser spawns `geysermc:item_display` and `geysermc:block_display`. They show a model from this pack, or hold the item in the main hand if there is none: flat items with changing pictures, custom content, blocks whose textures Bedrock lacks, and items that only the client can draw, like shields, banners with patterns and decorated pots with sherds.
 
 `DisplayModelRenderer` makes the models from Java's block states, block models and item models, with Bedrock's own block textures. Bedrock draws a geometry with only one texture and material, so a model has one geometry for each pair of them. `display_models.json` tells Geyser which model, textures, turn, tint and animation belong to a block state or item.
 
-Items that Java always draws as the same flat picture, and whose picture is the same in Bedrock, have a `texture_mesh`, which the client makes from the texture like for an item in a hand. They are in `flat_items` of `display_models.json`, because Geyser holds the items with a glint instead. Java only shows a few as an icon in some display contexts, like the trident. Those have an entry for each of these contexts, such as `trident/6`.
+Items that Java always draws as the same flat picture, and whose picture is the same in Bedrock, have a `texture_mesh`, which the client makes from the texture like for an item in a hand. Java only shows a few as an icon in some display contexts, like the trident. Those have an entry for each of these contexts, such as `trident/6`.
 
 The build writes `display_models.json` next to the pack, and [GeyserMC/mappings](https://github.com/GeyserMC/mappings) has a copy for Geyser. The numbers of the models can change with every change to the models, textures or Java version. Then raise the version in `manifest.json`, build the pack, and copy `display_models.json` to the mappings, both together. Geyser only shows displays if the client has the version of the pack that is in this file.
 
 There is one render controller for each texture of a model and each material. Keep the materials fixed: the client copies the choice of a material for every bone of every geometry, so a list with one entry per block shape took 2.5 GB of memory. `controller.render.default` has to stay the first one: in every frame, the client goes through the geometries of the controllers until it finds the one called `default`.
+
+For a glint, Geyser sets the enchanted flag of the display. The render controllers then take the `_glint` copy of their material, with the glint as the second texture. That is a choice of two for each controller, not one for each block shape. Animated textures stay on their first frame meanwhile.
 
 Java's brightness override arrives in `geysermc:billboard`: the billboard, plus 4 times (1 + block light + 16 times sky light), or plus 0 without an override. A display with an override uses the `_lit` copies of the render controllers, which ignore the light of the world and take `v.brightness` instead. `pre_animation` works that out like Java's light map in the overworld, as one number: the colours of block light and of the night sky are missing. Held items keep the light of the world.
 
@@ -122,7 +124,7 @@ If the build warns that Bedrock doesn't have a texture, add its name to `block_t
 | `model` | how far the model has to be turned | `transform` |
 | `rightitem` | undoes how the client holds an item, from reverse engineering | `hand` |
 
-The `item` and `hand` animations are lookup tables: `anim_time_update` picks the keyframe. The keys of `hand` are the numbers in `held_items.json`: how the client holds the items that match a regular expression, if it has to. All others are held flat. `stone` stands for all custom blocks, and `player_head` for heads with a skin, which are custom blocks too. The keys of `item` are the Java display context id plus 10 times the number of the item in `transforms` of `display_models.json`. The build writes them from the `display` of Java's item models.
+The `item` and `hand` animations are lookup tables: `anim_time_update` picks the keyframe. The keys of `hand` are the numbers in `held_items.json`: how the client holds the items that match a regular expression, if it has to. All others are held like a block if they have a model that isn't flat, because older clients miss some textures, and flat if not. `stone` stands for all custom blocks, and `player_head` for heads with a skin, which are custom blocks too. The keys of `item` are the Java display context id plus 10 times the number of the item in `transforms` of `display_models.json`. The build writes them from the `display` of Java's item models.
 
 `pre_animation` interpolates like Java does. It only reads the transformation and the model when Geyser changes `geysermc:revision`. `item_display.entity.json` is made from `block_display.entity.json` when the pack is built.
 

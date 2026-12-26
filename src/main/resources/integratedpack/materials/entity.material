@@ -9,6 +9,21 @@
     },
     "geysermc_display_transparent:entity_alphablend": {
       "+defines": ["USE_UV_ANIM"]
+    },
+    "geysermc_display_glint:geysermc_display": {
+      "+defines": ["GLINT"]
+    },
+    "geysermc_display_tinted_glint:geysermc_display_tinted": {
+      "+defines": ["GLINT"]
+    },
+    "geysermc_display_transparent_glint:geysermc_display_transparent": {
+      "+defines": ["GLINT"],
+      "+samplerStates": [
+        {
+          "samplerIndex": 1,
+          "textureWrap": "Repeat"
+        }
+      ]
     }
   }
 }

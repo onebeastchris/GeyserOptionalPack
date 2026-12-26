@@ -7,10 +7,15 @@
         "default": "geysermc_display",
         "opaque": "entity",
         "transparent": "geysermc_display_transparent",
-        "tinted": "geysermc_display_tinted"
+        "tinted": "geysermc_display_tinted",
+        "default_glint": "geysermc_display_glint",
+        "opaque_glint": "entity_glint",
+        "transparent_glint": "geysermc_display_transparent_glint",
+        "tinted_glint": "geysermc_display_tinted_glint"
       },
       "textures": {
-        "default": "textures/blocks/stone"
+        "default": "textures/blocks/stone",
+        "glint": "textures/misc/enchanted_item_glint"
       },
       "geometry": {
         "default": "geometry.geysermc.display"
