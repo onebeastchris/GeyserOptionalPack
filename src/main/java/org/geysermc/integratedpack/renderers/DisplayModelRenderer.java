@@ -349,6 +349,10 @@ public class DisplayModelRenderer implements Renderer {
                 bone.add("texture_meshes", JsonParser.parseString("""
                     [{"texture": "t%d", "local_pivot": [8, 0.5, 8], "use_pixel_depth": true}]
                     """.formatted(paths.get(model.get("flat_texture").getAsString()))));
+                // The client doesn't draw a display with a glint if its model has no cubes, an empty one is enough
+                bone.add("cubes", JsonParser.parseString("""
+                    [{"origin": [0, 0, 0], "size": [0, 0, 0], "uv": [0, 0]}]
+                    """));
             } else {
                 bone.add("cubes", model.get("cubes"));
             }
