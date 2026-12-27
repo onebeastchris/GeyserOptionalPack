@@ -32,6 +32,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSerializer;
+import org.geysermc.integratedpack.BedrockResourcesWrapper;
+import org.geysermc.integratedpack.Constants;
 import org.geysermc.integratedpack.IntegratedPack;
 import org.geysermc.integratedpack.JavaResources;
 import org.geysermc.integratedpack.Resources;
@@ -53,6 +55,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -494,8 +497,30 @@ public class DisplayModelRenderer implements Renderer {
         JsonParser.parseString(Resources.getAsText("held_items.json")).getAsJsonObject().asMap().forEach((pattern, hand) ->
             transforms.keySet().stream().filter(item -> item.matches(pattern)).forEach(item -> hands.add(item, hand)));
         file.add("hands", hands);
+        file.add("min_protocol", minProtocols(blocks, items));
         // Not in the pack, only Geyser needs it. One entry per line, so that changes in the mappings are readable
         Files.writeString(Path.of("display_models.json"), GSON.toJson(file).replace(",\"", ",\n\""));
+    }
+
+    /**
+     * The first protocol whose client has all textures of a block and its item. Leaves out those that work everywhere.
+     */
+    private static JsonObject minProtocols(Map<String, Map<String, Look>> blocks, Map<String, Look> items) {
+        Map<String, Set<String>> needed = new TreeMap<>();
+        blocks.forEach((block, looks) -> looks.values().forEach(look -> needed.computeIfAbsent(block, key -> new HashSet<>()).addAll(look.textures)));
+        items.forEach((item, look) -> needed.computeIfAbsent(item.split("/")[0], key -> new HashSet<>()).addAll(look.textures));
+        JsonObject protocols = new JsonObject();
+        Constants.BEDROCK_RELEASES.forEach((protocol, version) -> {
+            Set<String> textures = BedrockResourcesWrapper.listTextures(version).keySet();
+            needed.entrySet().removeIf(entry -> {
+                boolean hasAll = textures.containsAll(entry.getValue());
+                if (hasAll && protocol > Constants.BEDROCK_RELEASES.firstKey()) {
+                    protocols.addProperty(entry.getKey(), protocol);
+                }
+                return hasAll;
+            });
+        });
+        return protocols;
     }
 
     private static <T> Map<T, Integer> number(Stream<T> values, int first) {
