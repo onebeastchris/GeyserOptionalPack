@@ -235,6 +235,9 @@ public class DisplayModelRenderer implements Renderer {
                 }
                 String key = part.file().path() + material;
                 paths.put(key, part.file().path());
+                if (java.frameTime() >= 1000 || part.file().frames() >= 100) {
+                    throw new IllegalStateException("geysermc:animation has no space for the frames of " + part.file().path());
+                }
                 if (java.frameTime() > 0) {
                     animations.put(key, part.file().frames() * 1000 + java.frameTime());
                 }
@@ -503,8 +506,18 @@ public class DisplayModelRenderer implements Renderer {
         JsonObject transformJson = new JsonObject();
         transforms.forEach((item, contexts) -> transformJson.addProperty(item, transformNumbers.get(contexts)));
         file.add("transforms", transformJson);
-        JsonParser.parseString(Resources.getAsText("held_items.json")).getAsJsonObject().asMap().forEach((pattern, hand) ->
-            transforms.keySet().stream().filter(item -> item.matches(pattern)).forEach(item -> hands.add(item, hand)));
+        int handCount = read("animations/display.animation.json").getAsJsonObject("animations").getAsJsonObject("animation.geysermc.display.hand").get("animation_length").getAsInt();
+        JsonParser.parseString(Resources.getAsText("held_items.json")).getAsJsonObject().asMap().forEach((pattern, hand) -> {
+            List<String> matching = transforms.keySet().stream().filter(item -> item.matches(pattern)).toList();
+            if (matching.isEmpty() || hand.getAsInt() >= handCount) {
+                throw new IllegalStateException("No item or no keyframe for " + pattern + " in held_items.json");
+            }
+            matching.forEach(item -> hands.add(item, hand));
+        });
+        List<String> unknown = transforms.keySet().stream().filter(item -> BlockStates.isItemDrawnInCode(item) && !hands.has(item)).toList();
+        if (!unknown.isEmpty()) {
+            throw new IllegalStateException("Java draws " + unknown + " in code. Add them to code_models.json or held_items.json");
+        }
         file.add("hands", hands);
         file.add("min_protocol", minProtocols(blocks, items));
         // Not in the pack, only Geyser needs it. One entry per line, so that changes in the mappings are readable
