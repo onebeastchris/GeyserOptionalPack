@@ -65,8 +65,8 @@ import java.util.stream.Stream;
  * Converts Java's models for displays. Bedrock can only hold simple blocks in 3D, and never in the shape of their block
  * state, so this covers every block and block item. The textures are Bedrock's own files.
  * <p>
- * Bedrock draws a model with only one texture, so there is one model per texture, and a render controller for each of
- * them. A display has a property for the models and one for the textures, so that blocks of the same shape share their
+ * Bedrock draws a model with only one texture, so there is one model per texture, and a render controller for the first
+ * texture of all displays, one for the second and so on. A display has a property for the models and one for the textures, so that blocks of the same shape share their
  * models. Geyser reads the values for a block state from display_models.json.
  */
 public class DisplayModelRenderer implements Renderer {
@@ -257,8 +257,8 @@ public class DisplayModelRenderer implements Renderer {
                 model.addProperty("material", 3);
             }
         });
-        // The outside of a honey block would hide the inside if it was drawn first. The order of the others only makes the
-        // conditions of the render controllers shorter
+        // The outside of a honey block would hide the inside if it was drawn first. The order of the others doesn't
+        // matter
         List<String> order = new ArrayList<>(models.keySet());
         order.sort(Comparator.comparingDouble(key -> material(models.get(key)) == 1 ? width(models.get(key)) : -material(models.get(key))));
 
@@ -341,17 +341,16 @@ public class DisplayModelRenderer implements Renderer {
             description.addProperty("identifier", "geometry.geysermc.display_" + geometries.size());
             description.add("texture_width", model.get("texture_width"));
             description.add("texture_height", model.get("texture_height"));
-            for (JsonElement bone : geometry.getAsJsonArray("bones")) {
-                if (bone.getAsJsonObject().get("name").getAsString().equals("model")) {
-                    if (model.has("flat_texture")) {
-                        // The picture goes from 0 to 16 and is 1 thick, this puts it in the middle
-                        bone.getAsJsonObject().add("texture_meshes", JsonParser.parseString("""
-                            [{"texture": "t%d", "local_pivot": [8, 0.5, 8], "use_pixel_depth": true}]
-                            """.formatted(paths.get(model.get("flat_texture").getAsString()))));
-                    } else {
-                        bone.getAsJsonObject().add("cubes", model.get("cubes"));
-                    }
-                }
+            // The last bone is for the item in the hand, which a display with a model doesn't have
+            JsonObject bone = geometry.getAsJsonArray("bones").asList().getLast().getAsJsonObject();
+            bone.addProperty("name", "part_" + MATERIALS.get(material(model)));
+            if (model.has("flat_texture")) {
+                // The picture goes from 0 to 16 and is 1 thick, this puts it in the middle
+                bone.add("texture_meshes", JsonParser.parseString("""
+                    [{"texture": "t%d", "local_pivot": [8, 0.5, 8], "use_pixel_depth": true}]
+                    """.formatted(paths.get(model.get("flat_texture").getAsString()))));
+            } else {
+                bone.add("cubes", model.get("cubes"));
             }
             geometries.add(geometry);
         }
@@ -362,78 +361,60 @@ public class DisplayModelRenderer implements Renderer {
     }
 
     /**
-     * There is one controller for each material, because the client copies the choice of a material for every bone of every
-     * geometry.
+     * The controller of the second texture only draws the models that have one, and so on. They take the material from the name of
+     * a model's bone, because the client copies the choice of a material for every bone of every geometry.
      *
      * @return the controllers with the conditions to use them
      */
     private static JsonArray writeRenderControllers(List<List<JsonObject>> models, List<List<String>> textures, Map<JsonObject, Integer> geometries, Map<String, Integer> paths) throws IOException {
         JsonArray conditions = new JsonArray();
         JsonObject controllers = new JsonObject();
+        JsonArray materials = new JsonArray();
+        for (String material : MATERIALS) {
+            JsonObject choice = new JsonObject();
+            choice.addProperty(material.equals("default") ? "*" : "part_" + material, "q.is_enchanted ? Material.%s_glint : Material.%s".formatted(material, material));
+            materials.add(choice);
+        }
         for (int i = 0; i < models.getLast().size(); i++) {
             int slot = i;
             List<List<JsonObject>> slotModels = models.stream().filter(list -> list.size() > slot).toList();
             List<List<String>> slotTextures = textures.stream().filter(list -> list.size() > slot).toList();
             int firstModel = models.size() - slotModels.size() + 1;
-            for (int j = 0; j < MATERIALS.size(); j++) {
-                int material = j;
-                List<Boolean> used = slotModels.stream().map(list -> material(list.get(slot)) == material).toList();
-                if (!used.contains(true)) {
-                    continue;
+            // shortcut: animated textures stay on their first frame while the item has a glint, revisit if Bedrock can move both
+            JsonObject controller = JsonParser.parseString("""
+                {
+                  "arrays": {"geometries": {}, "textures": {}},
+                  "geometry": "Array.models[v.model - %d]",
+                  "textures": ["Array.textures[v.textures - %d]", "Texture.glint"],
+                  "color": {"r": "v.red", "g": "v.green", "b": "v.blue", "a": 1},
+                  "uv_anim": {"offset": [0, "v.frame * math.mod(math.floor(v.animated / %d), 2)"], "scale": [1, 1]}
                 }
-                // shortcut: animated textures stay on their first frame while the item has a glint, revisit if Bedrock can move both
-                JsonObject controller = JsonParser.parseString("""
-                    {
-                      "arrays": {"geometries": {}, "textures": {}},
-                      "geometry": "Array.models[v.model - %d]",
-                      "materials": [{"*": "q.is_enchanted ? Material.%s_glint : Material.%s"}],
-                      "textures": ["Array.textures[v.textures - %d]", "Texture.glint"],
-                      "color": {"r": "v.red", "g": "v.green", "b": "v.blue", "a": 1},
-                      "uv_anim": {"offset": [0, "v.frame * math.mod(math.floor(v.animated / %d), 2)"], "scale": [1, 1]}
-                    }
-                    """.formatted(firstModel, MATERIALS.get(material), MATERIALS.get(material), textures.size() - slotTextures.size(), 1 << slot)).getAsJsonObject();
-                JsonObject arrays = controller.getAsJsonObject("arrays");
-                arrays.getAsJsonObject("geometries").add("Array.models", GSON.toJsonTree(slotModels.stream().map(list -> list.get(slot))
-                    .map(model -> material(model) == material ? "Geometry.m" + geometries.get(model) : "Geometry.default").toList()));
-                arrays.getAsJsonObject("textures").add("Array.textures",
-                    GSON.toJsonTree(slotTextures.stream().map(list -> "Texture.t" + paths.get(list.get(slot))).toList()));
+                """.formatted(firstModel, textures.size() - slotTextures.size(), 1 << slot)).getAsJsonObject();
+            controller.add("materials", materials);
+            JsonObject arrays = controller.getAsJsonObject("arrays");
+            arrays.getAsJsonObject("geometries").add("Array.models", GSON.toJsonTree(slotModels.stream().map(list -> "Geometry.m" + geometries.get(list.get(slot))).toList()));
+            arrays.getAsJsonObject("textures").add("Array.textures",
+                GSON.toJsonTree(slotTextures.stream().map(list -> "Texture.t" + paths.get(list.get(slot))).toList()));
 
-                String name = "controller.render.geysermc.display_" + slot + "_" + MATERIALS.get(material);
-                controllers.add(name, controller);
-                // ignore_lighting can't be Molang, so a display with Java's brightness override gets its own controllers
-                JsonObject lit = controller.deepCopy();
-                lit.addProperty("ignore_lighting", true);
-                lit.addProperty("light_color_multiplier", "v.brightness");
-                controllers.add(name + "_lit", lit);
-                String shown = " && (" + condition(used, firstModel) + ")";
-                JsonObject condition = new JsonObject();
-                condition.addProperty(name, "!v.lit" + shown);
-                conditions.add(condition);
-                JsonObject litCondition = new JsonObject();
-                litCondition.addProperty(name + "_lit", "v.lit" + shown);
-                conditions.add(litCondition);
-            }
+            String name = "controller.render.geysermc.display_" + slot;
+            controllers.add(name, controller);
+            // ignore_lighting can't be Molang, so a display with Java's brightness override gets its own controllers
+            JsonObject lit = controller.deepCopy();
+            lit.addProperty("ignore_lighting", true);
+            lit.addProperty("light_color_multiplier", "v.brightness");
+            controllers.add(name + "_lit", lit);
+            JsonObject condition = new JsonObject();
+            condition.addProperty(name, "!v.lit && v.model >= " + firstModel);
+            conditions.add(condition);
+            JsonObject litCondition = new JsonObject();
+            litCondition.addProperty(name + "_lit", "v.lit && v.model >= " + firstModel);
+            conditions.add(litCondition);
         }
         JsonObject file = new JsonObject();
         file.addProperty("format_version", "1.8.0");
         file.add("render_controllers", controllers);
         write("render_controllers/display.render_controllers.json", file);
         return conditions;
-    }
-
-    /**
-     * There are only a few ranges, since the models are sorted by their materials.
-     */
-    private static String condition(List<Boolean> used, int firstModel) {
-        List<String> ranges = new ArrayList<>();
-        for (int start = used.indexOf(true), end; start < used.size(); start = end + 1) {
-            for (end = start; end < used.size() && used.get(end); end++) {
-            }
-            if (end > start) {
-                ranges.add("(v.model >= " + (firstModel + start) + " && v.model < " + (firstModel + end) + ")");
-            }
-        }
-        return String.join(" || ", ranges);
     }
 
     private static double width(JsonObject model) {

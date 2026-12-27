@@ -107,9 +107,9 @@ The build writes `display_models.json` next to the pack, and [GeyserMC/mappings]
 
 In `blocks`, a block with no looks (`{}`) is one that Java doesn't draw, and a block that isn't there has to be held. `min_protocol` has the blocks and items whose textures older clients lack, with the first protocol version that has all of them. The build finds that out from the files of Bedrock's releases, see `BEDROCK_RELEASES` in `Constants`.
 
-There is one render controller for each texture of a model and each material. Keep the materials fixed: the client copies the choice of a material for every bone of every geometry, so a list with one entry per block shape took 2.5 GB of memory. `controller.render.default` has to stay the first one: in every frame, the client goes through the geometries of the controllers until it finds the one called `default`.
+There is one render controller for the first texture of all models, one for the second and so on. The bone with the boxes has the name of its material, like `part_tinted`, and the controllers list a material for each of these names. Keep that list short: the client copies the choice of a material for every bone of every geometry, so a list with one entry per block shape took 2.5 GB of memory. `controller.render.default` has to stay the first one: in every frame, the client goes through the geometries of the controllers until it finds the one called `default`.
 
-For a glint, Geyser sets the enchanted flag of the display. The render controllers then take the `_glint` copy of their material, with the glint as the second texture. That is a choice of two for each controller, not one for each block shape. Animated textures stay on their first frame meanwhile.
+For a glint, Geyser sets the enchanted flag of the display. The render controllers then take the `_glint` copy of their material, with the glint as the second texture. That is a choice of two for each material, not one for each block shape. Animated textures stay on their first frame meanwhile.
 
 Java's brightness override arrives in `geysermc:light`. A display with an override uses the `_lit` copies of the render controllers, which ignore the light of the world and take `v.brightness` instead. `pre_animation` works that out like Java's light map in the overworld, as one number: the colours of block light and of the night sky are missing. Held items keep the light of the world.
 
@@ -132,7 +132,7 @@ The build fails if Bedrock doesn't have a texture. Then add its name to `block_t
 | `right` | right rotation | `transform` |
 | `placement` | item display context, or a block display's corner | `item` / `block` |
 | `model` | how far the model has to be turned | `transform` |
-| `rightitem` | undoes how the client holds an item, from reverse engineering | `hand` |
+| `rightitem` | undoes how the client holds an item, from reverse engineering. The models have `part_` and their material instead | `hand` |
 
 The client draws models an eighth of a pixel above the position of the entity, so `transform` moves `orientation` down by 0.125.
 
