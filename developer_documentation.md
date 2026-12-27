@@ -109,6 +109,8 @@ In `blocks`, a block with no looks (`{}`) is one that Java doesn't draw, and a b
 
 There is one render controller for the first texture of all models, one for the second and so on. The bone with the boxes has the name of its material, like `part_tinted`, and the controllers list a material for each of these names. Keep that list short: the client copies the choice of a material for every bone of every geometry, so a list with one entry per block shape took 2.5 GB of memory. `controller.render.default` has to stay the first one: in every frame, the client goes through the geometries of the controllers until it finds the one called `default`.
 
+The client only draws an entity while a box around its position is on the screen, which is 32 blocks wide here. `should_update_bones_and_effects_offscreen` turns that off for displays that can reach further because of their translation or scale. The others keep it, because a display off the screen costs nearly nothing. The script runs in every frame, so it only works that out again after a change.
+
 For a glint, Geyser sets the enchanted flag of the display. The render controllers then take the `_glint` copy of their material, with the glint as the second texture. That is a choice of two for each material, not one for each block shape. Animated textures stay on their first frame meanwhile.
 
 Java's brightness override arrives in `geysermc:light`. A display with an override uses the `_lit` copies of the render controllers, which ignore the light of the world and take `v.brightness` instead. `pre_animation` works that out like Java's light map in the overworld, as one number: the colours of block light and of the night sky are missing. Held items keep the light of the world.

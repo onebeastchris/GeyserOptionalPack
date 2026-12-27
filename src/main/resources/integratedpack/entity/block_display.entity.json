@@ -31,7 +31,7 @@
           "v.tx = 0; v.ty = 0; v.tz = 0; v.sx = 1; v.sy = 1; v.sz = 1; v.lx = 0; v.ly = 0; v.lz = 0; v.lw = 1; v.rx = 0; v.ry = 0; v.rz = 0; v.rw = 1;",
           "v.left_x = 0; v.left_y = 0; v.left_z = 0; v.right_x = 0; v.right_y = 0; v.right_z = 0;",
           "v.billboard = 0; v.lit = 0; v.brightness = 1; v.hand = 0; v.model_x = 0; v.model_y = 0;",
-          "v.model = 0; v.textures = 0; v.red = 1; v.green = 1; v.blue = 1; v.frames = 0; v.frame = 0; v.animated = 0;",
+          "v.model = 0; v.textures = 0; v.red = 1; v.green = 1; v.blue = 1; v.frames = 0; v.frame = 0; v.animated = 0; v.checked = 0; v.far = 0;",
           "v.yaw = q.property('geysermc:yaw'); v.pitch = q.property('geysermc:pitch'); v.to_yaw = v.yaw; v.to_pitch = v.pitch; v.from_yaw = v.yaw; v.from_pitch = v.pitch; v.turn_start = 0; v.turn_duration = 0;"
         ],
         "pre_animation": [
@@ -45,6 +45,7 @@
           "v.turn = v.turn_duration <= 0 ? 1 : math.clamp((q.life_time - v.turn_start) * 20 / v.turn_duration, 0, 1);",
           "v.yaw = math.lerprotate(v.from_yaw, v.to_yaw, v.turn); v.pitch = math.lerp(v.from_pitch, v.to_pitch, v.turn);"
         ],
+        "should_update_bones_and_effects_offscreen": "v.checked != q.property('geysermc:revision') ? { v.checked = q.property('geysermc:revision'); v.far = math.abs(q.property('geysermc:translation_x')) + math.abs(q.property('geysermc:translation_y')) + math.abs(q.property('geysermc:translation_z')) + math.abs(q.property('geysermc:scale_x')) + math.abs(q.property('geysermc:scale_y')) + math.abs(q.property('geysermc:scale_z')) > 16; }; return v.far;",
         "animate": ["transform", "placement", {"hand": "v.model == 0"}]
       },
       "render_controllers": [{"controller.render.default": "v.model == 0"}],
