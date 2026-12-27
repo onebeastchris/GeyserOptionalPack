@@ -49,6 +49,11 @@ public class WebUtils {
             cn.setReadTimeout(30000);
             // TODO: proper versioning here
             cn.setRequestProperty("User-Agent", "GeyserMC/GeyserIntegratedPackCompiler/1.0.0");
+            // Without one, GitHub only answers 60 requests per hour and address, which all its runners share
+            String token = System.getenv("GITHUB_TOKEN");
+            if (token != null && url.getHost().equals("api.github.com")) {
+                cn.setRequestProperty("Authorization", "Bearer " + token);
+            }
             cn.connect();
             return cn.getInputStream();
         } catch (IOException e) {

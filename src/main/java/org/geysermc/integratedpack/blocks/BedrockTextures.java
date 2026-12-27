@@ -41,9 +41,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -118,6 +115,7 @@ public class BedrockTextures {
     }
 
     private final Map<String, JavaTexture> javaTextures = new ConcurrentHashMap<>();
+    private final Map<String, String> bedrockFiles = BedrockResourcesWrapper.listTextures(Constants.BEDROCK_TARGET_VERSION);
     private final Map<String, Optional<File>> files = new ConcurrentHashMap<>();
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
     /**
@@ -163,33 +161,16 @@ public class BedrockTextures {
     private Optional<File> file(String path) {
         return files.computeIfAbsent(path, key -> {
             try {
-                Path cache = IntegratedPack.TEMP_PATH.resolve(Constants.BEDROCK_TARGET_VERSION);
-                String[] extensions = {".tga", ".png"}; // The client looks for them in this order
-                for (String extension : extensions) {
-                    if (Files.exists(cache.resolve(path + extension))) {
-                        return Optional.of(read(path, Files.readAllBytes(cache.resolve(path + extension)), extension));
-                    }
-                }
-                for (String extension : extensions) {
-                    byte[] content = BedrockResourcesWrapper.getResourceIfExists(path + extension);
-                    if (content != null) {
-                        Path file = cache.resolve(path + extension);
-                        Files.createDirectories(file.getParent());
-                        // Not directly, so that an interrupted build doesn't leave half a file
-                        Path download = Files.write(cache.resolve(path + ".download"), content);
-                        Files.move(download, file, StandardCopyOption.ATOMIC_MOVE);
-                        return Optional.of(read(path, content, extension));
-                    }
-                }
-                return Optional.empty();
+                String file = bedrockFiles.get(path);
+                return file == null ? Optional.empty() : Optional.of(read(path, BedrockResourcesWrapper.getCachedResource(file), file.endsWith(".tga")));
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
         });
     }
 
-    private static File read(String path, byte[] content, String extension) throws IOException {
-        BufferedImage image = extension.equals(".tga") ? readTga(content) : ImageIO.read(new ByteArrayInputStream(content));
+    private static File read(String path, byte[] content, boolean isTga) throws IOException {
+        BufferedImage image = isTga ? readTga(content) : ImageIO.read(new ByteArrayInputStream(content));
         boolean animated = path.startsWith("textures/blocks/") && image.getHeight() % image.getWidth() == 0;
         return new File(path, image.getHeight(), Pixels.of(image, animated ? image.getWidth() : image.getHeight()));
     }
