@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -118,12 +119,14 @@ public class BedrockTextures {
     private final Map<String, String> bedrockFiles = BedrockResourcesWrapper.listTextures(Constants.BEDROCK_TARGET_VERSION);
     private final Map<String, Optional<File>> files = new ConcurrentHashMap<>();
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
+    private final Set<String> missing = ConcurrentHashMap.newKeySet();
+    private final Set<String> usedNames = ConcurrentHashMap.newKeySet();
     /**
      * The Bedrock names of Java's textures, from GeyserMC's pack converter.
      */
     private final JsonObject names;
     /**
-     * Those that aren't in there.
+     * Those that aren't in there. An empty list means that displays have to hold the block or item.
      */
     private final JsonObject moreNames;
 
@@ -140,8 +143,13 @@ public class BedrockTextures {
     private List<File> files(String texture) {
         for (Map.Entry<String, JsonElement> entry : moreNames.entrySet()) {
             if (texture.matches(entry.getKey())) {
-                return entry.getValue().getAsJsonArray().asList().stream()
-                    .flatMap(path -> file(texture.replaceFirst(entry.getKey(), path.getAsString())).stream()).toList();
+                usedNames.add(entry.getKey());
+                List<JsonElement> paths = entry.getValue().getAsJsonArray().asList();
+                List<File> files = paths.stream().flatMap(path -> file(texture.replaceFirst(entry.getKey(), path.getAsString())).stream()).toList();
+                if (files.size() < paths.size()) {
+                    missing.add(texture);
+                }
+                return files;
             }
         }
         String kind = texture.startsWith("item/") ? "item" : "block";
@@ -153,9 +161,23 @@ public class BedrockTextures {
         List<File> files = file("textures/" + kind + "s/" + (renamed == null ? name : renamed.getAsString()))
             .or(() -> file("textures/" + kind + "s/" + name)).stream().toList();
         if (files.isEmpty()) {
-            IntegratedPack.warn("Bedrock doesn't have " + texture);
+            missing.add(texture);
         }
         return files;
+    }
+
+    /**
+     * Fails the build if block_textures.json has to change. Only the end of the conversion knows all of it.
+     */
+    public void check() {
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException("Bedrock doesn't have " + new TreeSet<>(missing) + ". Add their paths to block_textures.json, or [] if displays have to hold the block or item");
+        }
+        Set<String> unused = new TreeSet<>(moreNames.keySet());
+        unused.removeAll(usedNames);
+        if (!unused.isEmpty()) {
+            throw new IllegalStateException("No texture uses these lines of block_textures.json: " + unused);
+        }
     }
 
     private Optional<File> file(String path) {
@@ -220,15 +242,15 @@ public class BedrockTextures {
     }
 
     /**
-     * @return the Bedrock file that shows the same as the whole Java texture, null if there is none
+     * @return the Bedrock file that shows the same as the whole Java texture, null if there is none or if it has several frames
      */
     public File same(String texture) {
         Pixels java = java(texture).frame;
         for (File file : java(texture).files) {
-            if (java.width() == file.width() && java.height() == file.height && java.difference(file.frame, 0, 0, SAME) < SAME) {
-                return file;
+            if (java.width() == file.width() && java.height() == file.frame.height() && java.difference(file.frame, 0, 0, SAME) < SAME) {
+                return file.frames() == 1 ? file : null;
             }
-            if (warned.add(texture)) {
+            if (!OTHER_STYLE.contains(texture) && warned.add(texture)) {
                 IntegratedPack.warn(file.path + " isn't the same as Java's " + texture + ", so displays hold the item");
             }
         }

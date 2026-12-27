@@ -111,17 +111,16 @@ public class DisplayModelRenderer implements Renderer {
             if (item.endsWith("_banner") || item.equals("decorated_pot")) {
                 return null; // Only the client can draw patterns and sherds
             }
-            if (item.endsWith("_golem_statue")) {
+            boolean isStatue = item.endsWith("_golem_statue");
+            if (isStatue) {
                 // Java turns these upside down as an item, and their display transforms turn them back in most contexts
-                List<Box> statue = new BlockStates(item).boxes(List.of(), Map.of("copper_golem_pose", "standing"));
-                return look(statue.stream().map(box -> box.move(0, 8, 0)).toList(), 0, 180);
-            }
-            if (BlockStates.isItemDrawnInCode(item)) {
+                boxes = new BlockStates(item).boxes(List.of(), Map.of("copper_golem_pose", "standing")).stream().map(box -> box.move(0, 8, 0)).toList();
+            } else if (BlockStates.isItemDrawnInCode(item)) {
                 // These look like the block in one of its states
                 return Stream.of("", "facing=up", "facing=south", "facing=south,type=single", "rotation=8")
                     .map(blocks.getOrDefault(item, Map.of())::get).filter(Objects::nonNull).findFirst().orElse(null);
             }
-            return isMissingTexture(boxes) ? null : look(boxes, 0, 0);
+            return isMissingTexture(boxes) ? null : look(boxes, 0, isStatue ? 180 : 0);
         });
         Map<String, Look> flatItems = convert("assets/minecraft/items/", item -> flatLook(item, "none"));
         // Java shows tridents, spyglasses and spears as an icon, but only in some contexts
@@ -129,6 +128,7 @@ public class DisplayModelRenderer implements Renderer {
             convert("assets/minecraft/items/", item -> flatItems.containsKey(item) ? null : flatLook(item, context))
                 .forEach((item, look) -> flatItems.put(item + "/" + ItemTransform.CONTEXTS.indexOf(context), look));
         }
+        textures.check();
         Map<String, List<ItemTransform>> transforms = convert("assets/minecraft/items/", ItemTransform::of);
         Map<List<ItemTransform>, Integer> transformNumbers = number(transforms.values().stream(), 0);
         writeItemAnimation(transformNumbers.keySet());

@@ -113,7 +113,7 @@ Java's brightness override arrives in `geysermc:light`: 1 + block light + 16 tim
 
 What Java draws in code, like chests, heads and golem statues, is in `code_models.json`. It has the format of Java's models, and `box_uv` for a box that Java's code unfolds. `scale` is how much Java shrinks the model.
 
-If the build warns that Bedrock doesn't have a texture, add its name to `block_textures.json`. The keys are regular expressions for Java's names, and an empty list means that Bedrock really doesn't have it. If the build warns that a texture looks different and it's only drawn in another style, add it to `OTHER_STYLE` in `BedrockTextures`. The build stops if Java tints a block that `BlockTints` doesn't know.
+The build fails if Bedrock doesn't have a texture. Then add its name to `block_textures.json`. The keys are regular expressions for Java's names, and an empty list means that displays have to hold the block or item, mostly because Bedrock has no such picture. If the build warns that a texture looks different and it's only drawn in another style, add it to `OTHER_STYLE` in `BedrockTextures`. The build stops if Java tints a block that `BlockTints` doesn't know.
 
 | Bone | Applies | Set by |
 |------|---------|--------|
