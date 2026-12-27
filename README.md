@@ -32,7 +32,7 @@ Download: [GeyserIntegratedPack.mcpack](https://download.geysermc.org/v2/project
 
 1. Clone the repo to your computer
 2. Run `gradlew run`.
-3. When it finishes compiling, it will output the `GeyserIntegratedPack.mcpack`.
+3. When it finishes compiling, it will output the `GeyserIntegratedPack.mcpack`, and the `display_models.json` that Geyser needs for this version of the pack. The first run also downloads about 1,800 textures.
 
 ### Credits
 
