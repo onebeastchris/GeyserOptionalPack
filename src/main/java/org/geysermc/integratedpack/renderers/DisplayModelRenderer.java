@@ -73,6 +73,11 @@ public class DisplayModelRenderer implements Renderer {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 
     private static final List<String> MATERIALS = List.of("default", "transparent", "tinted", "opaque");
+    /**
+     * Displays of these are empty on Java too.
+     */
+    private static final Set<String> INVISIBLE = Set.of("air", "barrier", "bubble_column", "cave_air", "lava", "light", "moving_piston", "structure_void",
+        "void_air", "water");
 
     /**
      * What a block state or item looks like.
@@ -97,6 +102,10 @@ public class DisplayModelRenderer implements Renderer {
         textures = new BedrockTextures();
 
         Map<String, Map<String, Look>> blocks = convert("assets/minecraft/blockstates/", block -> blockLooks(new BlockStates(block)));
+        Set<String> invisible = blocks.keySet().stream().filter(block -> blocks.get(block).isEmpty()).collect(Collectors.toSet());
+        if (!invisible.equals(INVISIBLE)) {
+            throw new IllegalStateException("Expected only " + INVISIBLE + " to have no model, but it's " + invisible + ". Java may draw the others in code");
+        }
         Map<String, Look> items = convert("assets/minecraft/items/", item -> {
             List<Box> boxes = BlockStates.itemBoxes(item);
             if (item.endsWith("_banner") || item.equals("decorated_pot")) {
@@ -157,7 +166,7 @@ public class DisplayModelRenderer implements Renderer {
     }
 
     /**
-     * @return null if the client has to hold the block, because it doesn't have a model or misses a texture
+     * @return the looks by state, none if there is nothing to see. Null if the client has to hold the block, because it misses a texture
      */
     private Map<String, Look> blockLooks(BlockStates states) {
         Map<String, Look> looks = new LinkedHashMap<>();
@@ -175,7 +184,7 @@ public class DisplayModelRenderer implements Renderer {
                 looks.put(properties.entrySet().stream().map(Object::toString).collect(Collectors.joining(",")), look);
             }
         }
-        return looks.isEmpty() ? null : looks;
+        return looks;
     }
 
     /**
