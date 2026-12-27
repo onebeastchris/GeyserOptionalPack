@@ -109,7 +109,7 @@ There is one render controller for each texture of a model and each material. Ke
 
 For a glint, Geyser sets the enchanted flag of the display. The render controllers then take the `_glint` copy of their material, with the glint as the second texture. That is a choice of two for each controller, not one for each block shape. Animated textures stay on their first frame meanwhile.
 
-Java's brightness override arrives in `geysermc:billboard`: the billboard, plus 4 times (1 + block light + 16 times sky light), or plus 0 without an override. A display with an override uses the `_lit` copies of the render controllers, which ignore the light of the world and take `v.brightness` instead. `pre_animation` works that out like Java's light map in the overworld, as one number: the colours of block light and of the night sky are missing. Held items keep the light of the world.
+Java's brightness override arrives in `geysermc:light`: 1 + block light + 16 times sky light, or 0 without an override. A display with an override uses the `_lit` copies of the render controllers, which ignore the light of the world and take `v.brightness` instead. `pre_animation` works that out like Java's light map in the overworld, as one number: the colours of block light and of the night sky are missing. Held items keep the light of the world.
 
 What Java draws in code, like chests, heads and golem statues, is in `code_models.json`. It has the format of Java's models, and `box_uv` for a box that Java's code unfolds. `scale` is how much Java shrinks the model.
 
