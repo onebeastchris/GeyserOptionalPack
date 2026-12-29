@@ -68,9 +68,9 @@ import java.util.stream.Stream;
  * state, so this covers every block and block item. The textures are Bedrock's own files.
  * <p>
  * Bedrock draws a model with only one texture, so there is one model per texture, and a render controller for the first
- * texture of all block displays, one for the second and so on. Item displays have their own. A display has a property for the models and one for the textures, so that blocks of the same shape share their
- * models. The states of a block share them too: Geyser sends which parts of the models a state has. It reads the values for
- * a block state from display_models.json.
+ * texture of all block displays, one for the second and so on. Item displays have their own. A display has a property for
+ * the models and one for the textures, so that blocks of the same shape share their models. The states of a block share them
+ * too: Geyser sends which parts of the models a state has. It reads the values for a block state from display_models.json.
  */
 public class DisplayModelRenderer implements Renderer {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
