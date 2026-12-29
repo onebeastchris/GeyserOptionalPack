@@ -99,7 +99,9 @@ The geometry of the evoker was also slightly modified to include the hat of the 
 
 Geyser spawns `geysermc:item_display` and `geysermc:block_display`. They show a model from this pack, or hold the item in the main hand if there is none: flat items with changing pictures, custom content, blocks whose textures Bedrock lacks, and items that only the client can draw, like shields, banners with patterns and decorated pots with sherds.
 
-`DisplayModelRenderer` makes the models from Java's block states, block models and item models, with Bedrock's own block textures. Bedrock draws a geometry with only one texture and material, so a model has one geometry for each pair of them. `display_models.json` tells Geyser which model, textures, turn, tint and animation belong to a block state or item.
+`DisplayModelRenderer` makes the models from Java's block states, block models and item models, with Bedrock's own block textures. Bedrock draws a geometry with only one texture and material, so a model has one geometry for each pair of them. `display_models.json` tells Geyser which model, textures, turn, tint, animation and parts belong to a block state or item.
+
+The states of a block share their geometries, because the client makes a mesh of every geometry for every controller that has it. Boxes that always appear together are one bone, like `part_default_3`, and `part_visibility` in the render controllers shows it if Geyser sets its bit in `geysermc:hand`. Boxes that all states have are in the bone without a number. A block with more than 8 such parts (`MAX_PARTS`) gets another geometry, because the client works out all rules for every display in every frame. A geometry has either only the bone without a number or all of them, even if some are empty: geometries with the same bones share a skeleton, and in every frame, every display updates all skeletons that its controllers can use.
 
 Items that Java always draws as the same flat picture, and whose picture is the same in Bedrock, have a `texture_mesh`, which the client makes from the texture like for an item in a hand. Java only shows a few as an icon in some display contexts, like the trident. Those have an entry for each of these contexts, such as `trident/6`.
 
@@ -107,7 +109,7 @@ The build writes `display_models.json` next to the pack, and [GeyserMC/mappings]
 
 In `blocks`, a block with no looks (`{}`) is one that Java doesn't draw, and a block that isn't there has to be held. `min_protocol` has the blocks and items whose textures older clients lack, with the first protocol version that has all of them. The build finds that out from the files of Bedrock's releases, see `BEDROCK_RELEASES` in `Constants`.
 
-There is one render controller for the first texture of all models, one for the second and so on. The bone with the boxes has the name of its material, like `part_tinted`, and the controllers list a material for each of these names. Keep that list short: the client copies the choice of a material for every bone of every geometry, so a list with one entry per block shape took 2.5 GB of memory. `controller.render.default` has to stay the first one: in every frame, the client goes through the geometries of the controllers until it finds the one called `default`.
+There is one render controller for the first texture of all models, one for the second and so on. The bones with the boxes start with the name of their material, like `part_tinted`, and the controllers list a material for each of these names. Keep that list short: the client copies the choice of a material for every bone of every geometry, so a list with one entry per block shape took 2.5 GB of memory. `controller.render.default` has to stay the first one: in every frame, the client goes through the geometries of the controllers until it finds the one called `default`.
 
 The client only draws an entity while a box around its position is on the screen, which is 32 blocks wide here. `should_update_bones_and_effects_offscreen` turns that off for displays that can reach further because of their translation or scale. The others keep it, because a display off the screen costs nearly nothing. The script runs in every frame, so it only works that out again after a change.
 
@@ -134,7 +136,7 @@ The build fails if Bedrock doesn't have a texture. Then add its name to `block_t
 | `right` | right rotation | `transform` |
 | `placement` | item display context, or a block display's corner | `item` / `block` |
 | `model` | how far the model has to be turned | `transform` |
-| `rightitem` | undoes how the client holds an item, from reverse engineering. The models have `part_` and their material instead | `hand` |
+| `rightitem` | undoes how the client holds an item, from reverse engineering. The models have their `part_` bones instead | `hand` |
 
 The client draws models an eighth of a pixel above the position of the entity, so `transform` moves `orientation` down by 0.125.
 
@@ -151,6 +153,7 @@ Geyser and the pack have to agree on what is in these properties:
 | `light` | 0 for the light of the world, else 1 + block light + 16 times sky light | `HeldDisplayEntity` | `pre_animation` |
 | `animation` | the ticks per frame, plus 1000 times the number of frames, plus 100000 times a bit for each texture that moves | `DisplayModelRenderer`, in `display_models.json` | `pre_animation` |
 | `tint` | the color as RGB | `DisplayModelRenderer`, in `display_models.json` | `pre_animation` |
+| `hand` | how the client holds the item, or the parts of the model to show, with a bit for each | `held_items.json` or `DisplayModelRenderer`, in `display_models.json` | `hand` or the render controllers |
 | `context` | the Java display context id, plus 10 times the number of the item in `transforms` of `display_models.json` | `ItemDisplayEntity` | `item` |
 
 ### Killer bunnies

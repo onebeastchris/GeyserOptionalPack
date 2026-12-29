@@ -47,6 +47,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -59,6 +60,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -67,7 +69,8 @@ import java.util.stream.Stream;
  * <p>
  * Bedrock draws a model with only one texture, so there is one model per texture, and a render controller for the first
  * texture of all displays, one for the second and so on. A display has a property for the models and one for the textures, so that blocks of the same shape share their
- * models. Geyser reads the values for a block state from display_models.json.
+ * models. The states of a block share them too: Geyser sends which parts of the models a state has. It reads the values for
+ * a block state from display_models.json.
  */
 public class DisplayModelRenderer implements Renderer {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
@@ -78,6 +81,11 @@ public class DisplayModelRenderer implements Renderer {
      */
     private static final Set<String> INVISIBLE = Set.of("air", "barrier", "bubble_column", "cave_air", "lava", "light", "moving_piston", "structure_void",
         "void_air", "water");
+    /**
+     * The client works out the rules for all of these in every frame, even for a display whose model has no parts. More of them would
+     * save few models.
+     */
+    private static final int MAX_PARTS = 8;
 
     /**
      * What a block state or item looks like.
@@ -88,6 +96,13 @@ public class DisplayModelRenderer implements Renderer {
      * moves, or 0
      */
     private record Look(List<JsonObject> models, List<String> textures, int x, float y, int tint, int animation) {
+    }
+
+    /**
+     * @param models one for each texture, for several states
+     * @param parts a bit for each part of the models that is only there in some states, set if this state has it
+     */
+    private record Shape(List<JsonObject> models, int parts) {
     }
 
     private BedrockTextures textures;
@@ -136,7 +151,10 @@ public class DisplayModelRenderer implements Renderer {
         // The controller of the second texture only needs to know the models that have one, and so on
         List<Look> looks = Stream.of(blocks.values().stream().flatMap(block -> block.values().stream()), items.values().stream(), flatItems.values().stream())
             .flatMap(Function.identity()).toList();
-        List<List<JsonObject>> models = looks.stream().map(Look::models).distinct().sorted(Comparator.<List<JsonObject>>comparingInt(List::size)
+        Map<List<JsonObject>, Shape> shapes = new LinkedHashMap<>();
+        blocks.values().forEach(states -> merge(states.values(), shapes));
+        looks.forEach(look -> merge(List.of(look), shapes)); // Only items are left, most look like a block state
+        List<List<JsonObject>> models = shapes.values().stream().map(Shape::models).distinct().sorted(Comparator.<List<JsonObject>>comparingInt(List::size)
             .thenComparing(list -> list.stream().map(DisplayModelRenderer::material).toList().toString())).toList();
         List<List<String>> textures = looks.stream().map(Look::textures).distinct().sorted(Comparator.comparing(List::size)).toList();
 
@@ -145,7 +163,7 @@ public class DisplayModelRenderer implements Renderer {
         writeModels(geometries.keySet(), paths);
         JsonArray controllers = writeRenderControllers(models, textures, geometries, paths);
         writeEntities(geometries.size(), paths.keySet(), controllers);
-        writeLooks(blocks, items, flatItems, number(models.stream(), 1), number(textures.stream(), 0), transforms, transformNumbers);
+        writeLooks(blocks, items, flatItems, shapes, number(models.stream(), 1), number(textures.stream(), 0), transforms, transformNumbers);
         info("Converted " + models.size() + " models with " + paths.size() + " textures for " + blocks.size() + " blocks and " + items.size() + " items");
     }
 
@@ -201,6 +219,10 @@ public class DisplayModelRenderer implements Renderer {
         }
         JsonObject model = emptyModel(file, textures.java(texture).isTransparent() ? 1 : 0);
         model.addProperty("flat_texture", file.path());
+        // The client doesn't draw a display with a glint if its model has no cubes, an empty one is enough
+        model.add("cubes", JsonParser.parseString("""
+            [{"origin": [0, 0, 0], "size": [0, 0, 0], "uv": [0, 0]}]
+            """));
         // The client lays the picture flat, this stands it up like Java. A "rotation" of the picture itself wouldn't turn its light
         return new Look(List.of(model), List.of(file.path()), 270, 180, 0xFFFFFF, 0);
     }
@@ -280,6 +302,73 @@ public class DisplayModelRenderer implements Renderer {
         return models.isEmpty() ? null : new Look(order.stream().map(models::get).toList(), order.stream().map(paths::get).toList(), x, y, tint, animation);
     }
 
+    /**
+     * Puts states with the same materials into the same models. Boxes that always appear together are one part. If a block has too
+     * many parts, the rest of its states get other models.
+     */
+    private static void merge(Collection<Look> looks, Map<List<JsonObject>, Shape> shapes) {
+        looks.stream().map(Look::models).distinct().filter(models -> !shapes.containsKey(models))
+            .collect(Collectors.groupingBy(models -> models.stream().map(DisplayModelRenderer::withoutBoxes).toList(), LinkedHashMap::new, Collectors.toList()))
+            .forEach((empty, states) -> {
+                int first = 0;
+                for (int end = 1; end <= states.size(); end++) {
+                    if (end == states.size() || parts(states.subList(first, end + 1)).size() > MAX_PARTS) {
+                        merge(empty, states.subList(first, end), shapes);
+                        first = end;
+                    }
+                }
+            });
+    }
+
+    private static void merge(List<JsonObject> empty, List<List<JsonObject>> states, Map<List<JsonObject>, Shape> shapes) {
+        Map<BitSet, Integer> parts = parts(states);
+        List<JsonObject> merged = new ArrayList<>();
+        for (int i = 0; i < empty.size(); i++) {
+            Map<JsonElement, BitSet> boxes = boxes(states, i);
+            JsonObject bones = new JsonObject();
+            bones.add("", new JsonArray());
+            if (boxes.values().stream().anyMatch(parts::containsKey)) {
+                // Also those that stay empty: models with the same bones share a skeleton, and every display updates all skeletons in every frame
+                IntStream.range(0, MAX_PARTS).forEach(part -> bones.add("_" + part, new JsonArray()));
+            }
+            boxes.forEach((box, users) -> bones.getAsJsonArray(parts.containsKey(users) ? "_" + parts.get(users) : "").add(box));
+            JsonObject model = empty.get(i).deepCopy();
+            model.add("bones", bones);
+            merged.add(model);
+        }
+        for (int i = 0; i < states.size(); i++) {
+            int state = i;
+            shapes.put(states.get(i), new Shape(merged, parts.keySet().stream().filter(users -> users.get(state)).mapToInt(users -> 1 << parts.get(users)).sum()));
+        }
+    }
+
+    /**
+     * @return the numbers of the parts that not all states have. The key is which of the states have it
+     */
+    private static Map<BitSet, Integer> parts(List<List<JsonObject>> states) {
+        return number(IntStream.range(0, states.getFirst().size()).boxed().flatMap(texture -> boxes(states, texture).values().stream())
+            .filter(users -> users.cardinality() < states.size()), 0);
+    }
+
+    /**
+     * @return the boxes with that texture, and which of the states have them
+     */
+    private static Map<JsonElement, BitSet> boxes(List<List<JsonObject>> states, int texture) {
+        Map<JsonElement, BitSet> boxes = new LinkedHashMap<>();
+        for (int i = 0; i < states.size(); i++) {
+            for (JsonElement box : states.get(i).get(texture).getAsJsonArray("cubes")) {
+                boxes.computeIfAbsent(box, key -> new BitSet()).set(i);
+            }
+        }
+        return boxes;
+    }
+
+    private static JsonObject withoutBoxes(JsonObject model) {
+        JsonObject empty = model.deepCopy();
+        empty.remove("cubes");
+        return empty;
+    }
+
     private static JsonObject emptyModel(BedrockTextures.File file, int material) {
         JsonObject model = new JsonObject();
         model.addProperty("material", material);
@@ -342,20 +431,22 @@ public class DisplayModelRenderer implements Renderer {
             description.add("texture_width", model.get("texture_width"));
             description.add("texture_height", model.get("texture_height"));
             // The last bone is for the item in the hand, which a display with a model doesn't have
-            JsonObject bone = geometry.getAsJsonArray("bones").asList().getLast().getAsJsonObject();
-            bone.addProperty("name", "part_" + MATERIALS.get(material(model)));
-            if (model.has("flat_texture")) {
-                // The picture goes from 0 to 16 and is 1 thick, this puts it in the middle
-                bone.add("texture_meshes", JsonParser.parseString("""
-                    [{"texture": "t%d", "local_pivot": [8, 0.5, 8], "use_pixel_depth": true}]
-                    """.formatted(paths.get(model.get("flat_texture").getAsString()))));
-                // The client doesn't draw a display with a glint if its model has no cubes, an empty one is enough
-                bone.add("cubes", JsonParser.parseString("""
-                    [{"origin": [0, 0, 0], "size": [0, 0, 0], "uv": [0, 0]}]
-                    """));
-            } else {
-                bone.add("cubes", model.get("cubes"));
-            }
+            JsonArray bones = geometry.getAsJsonArray("bones");
+            JsonObject hand = bones.remove(bones.size() - 1).getAsJsonObject();
+            model.getAsJsonObject("bones").asMap().forEach((name, boxes) -> {
+                JsonObject bone = hand.deepCopy();
+                bone.addProperty("name", "part_" + MATERIALS.get(material(model)) + name);
+                if (!boxes.getAsJsonArray().isEmpty()) {
+                    bone.add("cubes", boxes);
+                }
+                if (model.has("flat_texture")) {
+                    // The picture goes from 0 to 16 and is 1 thick, this puts it in the middle
+                    bone.add("texture_meshes", JsonParser.parseString("""
+                        [{"texture": "t%d", "local_pivot": [8, 0.5, 8], "use_pixel_depth": true}]
+                        """.formatted(paths.get(model.get("flat_texture").getAsString()))));
+                }
+                bones.add(bone);
+            });
             geometries.add(geometry);
         }
         JsonObject file = new JsonObject();
@@ -376,7 +467,7 @@ public class DisplayModelRenderer implements Renderer {
         JsonArray materials = new JsonArray();
         for (String material : MATERIALS) {
             JsonObject choice = new JsonObject();
-            choice.addProperty(material.equals("default") ? "*" : "part_" + material, "q.is_enchanted ? Material.%s_glint : Material.%s".formatted(material, material));
+            choice.addProperty(material.equals("default") ? "*" : "part_" + material + "*", "q.is_enchanted ? Material.%s_glint : Material.%s".formatted(material, material));
             materials.add(choice);
         }
         for (int i = 0; i < models.getLast().size(); i++) {
@@ -395,6 +486,18 @@ public class DisplayModelRenderer implements Renderer {
                 }
                 """.formatted(firstModel, textures.size() - slotTextures.size(), 1 << slot)).getAsJsonObject();
             controller.add("materials", materials);
+            JsonArray visibility = new JsonArray();
+            for (int part = 0; part < MAX_PARTS; part++) {
+                String bone = "_" + part;
+                if (slotModels.stream().map(list -> list.get(slot).getAsJsonObject("bones").getAsJsonArray(bone)).anyMatch(boxes -> boxes != null && !boxes.isEmpty())) {
+                    JsonObject rule = new JsonObject();
+                    rule.addProperty("*" + bone, "math.mod(math.floor(v.hand / %d), 2)".formatted(1 << part));
+                    visibility.add(rule);
+                }
+            }
+            if (!visibility.isEmpty()) {
+                controller.add("part_visibility", visibility); // The client refuses the whole file if one of these is empty
+            }
             JsonObject arrays = controller.getAsJsonObject("arrays");
             arrays.getAsJsonObject("geometries").add("Array.models", GSON.toJsonTree(slotModels.stream().map(list -> "Geometry.m" + geometries.get(list.get(slot))).toList()));
             arrays.getAsJsonObject("textures").add("Array.textures",
@@ -476,10 +579,10 @@ public class DisplayModelRenderer implements Renderer {
         write("animations/display.animation.json", file);
     }
 
-    private static void writeLooks(Map<String, Map<String, Look>> blocks, Map<String, Look> items, Map<String, Look> flatItems, Map<List<JsonObject>, Integer> models, Map<List<String>, Integer> textures,
-                                   Map<String, List<ItemTransform>> transforms, Map<List<ItemTransform>, Integer> transformNumbers) throws IOException {
+    private static void writeLooks(Map<String, Map<String, Look>> blocks, Map<String, Look> items, Map<String, Look> flatItems, Map<List<JsonObject>, Shape> shapes, Map<List<JsonObject>, Integer> models,
+                                   Map<List<String>, Integer> textures, Map<String, List<ItemTransform>> transforms, Map<List<ItemTransform>, Integer> transformNumbers) throws IOException {
         Gson gson = new GsonBuilder().registerTypeAdapter(Look.class, (JsonSerializer<Look>) (look, type, context) -> GSON.toJsonTree(
-            List.of(models.get(look.models), textures.get(look.textures), look.x, look.y, look.tint, look.animation))).create();
+            List.of(models.get(shapes.get(look.models).models), textures.get(look.textures), look.x, look.y, look.tint, look.animation, shapes.get(look.models).parts))).create();
         JsonObject file = new JsonObject();
         file.addProperty("pack_version", read("manifest.json").getAsJsonObject("header").getAsJsonArray("version").asList().stream()
             .map(JsonElement::getAsString).collect(Collectors.joining(".")));
