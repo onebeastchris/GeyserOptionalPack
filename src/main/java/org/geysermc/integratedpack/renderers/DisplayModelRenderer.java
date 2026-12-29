@@ -325,20 +325,24 @@ public class DisplayModelRenderer implements Renderer {
      * many parts, the rest of its states get other models.
      */
     private static void merge(Collection<Look> looks, Map<List<JsonObject>, Shape> shapes) {
-        looks.stream().map(Look::models).distinct().filter(models -> !shapes.containsKey(models))
-            .collect(Collectors.groupingBy(models -> models.stream().map(DisplayModelRenderer::withoutBoxes).toList(), LinkedHashMap::new, Collectors.toList()))
-            .forEach((empty, states) -> {
-                int first = 0;
-                for (int end = 1; end <= states.size(); end++) {
-                    if (end == states.size() || parts(states.subList(first, end + 1)).size() > MAX_PARTS) {
-                        merge(empty, states.subList(first, end), shapes);
-                        first = end;
-                    }
+        Map<List<JsonObject>, List<List<JsonObject>>> statesByMaterials = looks.stream().map(Look::models).distinct()
+            .filter(models -> !shapes.containsKey(models))
+            .collect(Collectors.groupingBy(models -> models.stream().map(DisplayModelRenderer::withoutBoxes).toList(), LinkedHashMap::new, Collectors.toList()));
+        statesByMaterials.forEach((empty, states) -> {
+            int first = 0;
+            for (int end = 1; end <= states.size(); end++) {
+                if (end == states.size() || parts(states.subList(first, end + 1)).size() > MAX_PARTS) {
+                    mergeStates(empty, states.subList(first, end), shapes);
+                    first = end;
                 }
-            });
+            }
+        });
     }
 
-    private static void merge(List<JsonObject> empty, List<List<JsonObject>> states, Map<List<JsonObject>, Shape> shapes) {
+    /**
+     * @param empty the models of the states without their boxes
+     */
+    private static void mergeStates(List<JsonObject> empty, List<List<JsonObject>> states, Map<List<JsonObject>, Shape> shapes) {
         Map<BitSet, Integer> parts = parts(states);
         List<JsonObject> merged = new ArrayList<>();
         for (int i = 0; i < empty.size(); i++) {
@@ -354,9 +358,14 @@ public class DisplayModelRenderer implements Renderer {
             model.add("bones", bones);
             merged.add(model);
         }
-        for (int i = 0; i < states.size(); i++) {
-            int state = i;
-            shapes.put(states.get(i), new Shape(merged, parts.keySet().stream().filter(users -> users.get(state)).mapToInt(users -> 1 << parts.get(users)).sum()));
+        for (int state = 0; state < states.size(); state++) {
+            int shown = 0;
+            for (Map.Entry<BitSet, Integer> part : parts.entrySet()) {
+                if (part.getKey().get(state)) {
+                    shown |= 1 << part.getValue();
+                }
+            }
+            shapes.put(states.get(state), new Shape(merged, shown));
         }
     }
 
@@ -364,8 +373,15 @@ public class DisplayModelRenderer implements Renderer {
      * @return the numbers of the parts that not all states have. The key is which of the states have it
      */
     private static Map<BitSet, Integer> parts(List<List<JsonObject>> states) {
-        return number(IntStream.range(0, states.getFirst().size()).boxed().flatMap(texture -> boxes(states, texture).values().stream())
-            .filter(users -> users.cardinality() < states.size()), 0);
+        Map<BitSet, Integer> parts = new LinkedHashMap<>();
+        for (int texture = 0; texture < states.getFirst().size(); texture++) {
+            for (BitSet users : boxes(states, texture).values()) {
+                if (users.cardinality() < states.size()) {
+                    parts.putIfAbsent(users, parts.size());
+                }
+            }
+        }
+        return parts;
     }
 
     /**
