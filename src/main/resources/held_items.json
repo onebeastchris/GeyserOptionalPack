@@ -1,7 +1,7 @@
 {
-  "stick": 1,
+  ".*_(axe|hoe|pickaxe|shovel|sword)|(blaze|breeze)_rod|(debug_)?stick|bamboo|bone": 1,
   "stone|structure_void|test_(instance_)?block": 2,
-  "(spectral|tipped)_arrow": 3,
+  "((spectral|tipped)_)?arrow": 3,
   "player_head": 4,
   "pointed_dripstone|sulfur_spike": 5,
   "decorated_pot": 6,
@@ -9,5 +9,6 @@
   "shield": 8,
   "trident": 9,
   ".*_spear": 10,
-  ".*_banner": 11
+  ".*_banner": 11,
+  "fishing_rod|.*_on_a_stick": 12
 }

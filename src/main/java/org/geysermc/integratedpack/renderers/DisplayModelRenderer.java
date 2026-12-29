@@ -82,6 +82,11 @@ public class DisplayModelRenderer implements Renderer {
     private static final Set<String> INVISIBLE = Set.of("air", "barrier", "bubble_column", "cave_air", "lava", "light", "moving_piston", "structure_void",
         "void_air", "water");
     /**
+     * Flat items that need a model, because the client holds panes in 3D, draws bows with its own model that always has the light of the
+     * world, and moves amethyst buds. How it holds icicles and maces isn't known.
+     */
+    private static final String HELD_DIFFERENTLY = "(.*_)?glass_pane|bow|(small|medium|large)_amethyst_bud|icicle|mace";
+    /**
      * The client works out the rules for all of these in every frame, even for a display whose model has no parts. More of them would
      * save few models.
      */
@@ -137,10 +142,10 @@ public class DisplayModelRenderer implements Renderer {
             }
             return isMissingTexture(boxes) ? null : look(boxes, 0, isStatue ? 180 : 0);
         });
-        Map<String, Look> flatItems = convert("assets/minecraft/items/", item -> flatLook(item, "none"));
+        Map<String, Look> flatItems = convert("assets/minecraft/items/", item -> item.matches(HELD_DIFFERENTLY) ? flatLook(item, "none") : null);
         // Java shows tridents, spyglasses and spears as an icon, but only in some contexts
         for (String context : ItemTransform.CONTEXTS) {
-            convert("assets/minecraft/items/", item -> flatItems.containsKey(item) ? null : flatLook(item, context))
+            convert("assets/minecraft/items/", item -> Objects.equals(BlockStates.flatTexture(item, context), BlockStates.flatTexture(item, "none")) ? null : flatLook(item, context))
                 .forEach((item, look) -> flatItems.put(item + "/" + ItemTransform.CONTEXTS.indexOf(context), look));
         }
         textures.check();
@@ -206,8 +211,7 @@ public class DisplayModelRenderer implements Renderer {
     }
 
     /**
-     * The client can't change the light of an item that it holds, and turns some to the side. So flat items have a model too,
-     * which the client makes from the texture, like for the item in a hand.
+     * For flat items that the client would hold differently. It makes the model from the texture, like for an item in a hand.
      *
      * @return null if the client has to hold the item, because it isn't flat or Bedrock's picture differs
      */
@@ -533,12 +537,14 @@ public class DisplayModelRenderer implements Renderer {
         return model.get("material").getAsInt();
     }
 
-    /**
-     * The entities of both displays only differ in how they place the model.
-     */
     private static void writeEntities(int models, Collection<String> paths, JsonArray controllers) throws IOException {
         JsonObject entity = read("entity/block_display.entity.json");
         JsonObject description = entity.getAsJsonObject("minecraft:client_entity").getAsJsonObject("description");
+        // Only for displays that hold an item, so these need none of the models
+        description.addProperty("held_item_ignores_lighting", true);
+        writeEntities(entity, "_lit");
+        description.remove("held_item_ignores_lighting");
+
         for (int i = 0; i < models; i++) {
             description.getAsJsonObject("geometry").addProperty("m" + i, "geometry.geysermc.display_" + i);
         }
@@ -547,11 +553,19 @@ public class DisplayModelRenderer implements Renderer {
             description.getAsJsonObject("textures").addProperty("t" + texture++, path);
         }
         description.getAsJsonArray("render_controllers").addAll(controllers);
-        write("entity/block_display.entity.json", entity);
+        writeEntities(entity, "");
+    }
 
-        description.addProperty("identifier", "geysermc:item_display");
-        description.getAsJsonObject("animations").addProperty("placement", "animation.geysermc.display.item");
-        write("entity/item_display.entity.json", entity);
+    /**
+     * The entities of both displays only differ in how they place the model.
+     */
+    private static void writeEntities(JsonObject entity, String suffix) throws IOException {
+        JsonObject description = entity.getAsJsonObject("minecraft:client_entity").getAsJsonObject("description");
+        for (String kind : List.of("block", "item")) {
+            description.addProperty("identifier", "geysermc:" + kind + "_display" + suffix);
+            description.getAsJsonObject("animations").addProperty("placement", "animation.geysermc.display." + kind);
+            write("entity/" + kind + "_display" + suffix + ".entity.json", entity);
+        }
     }
 
     /**
