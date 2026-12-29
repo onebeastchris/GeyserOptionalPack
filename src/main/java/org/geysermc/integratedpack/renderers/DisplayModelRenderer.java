@@ -83,9 +83,10 @@ public class DisplayModelRenderer implements Renderer {
         "void_air", "water");
     /**
      * Flat items that need a model, because the client holds panes in 3D, draws bows with its own model that always has the light of the
-     * world, and moves amethyst buds. How it holds icicles and maces isn't known.
+     * world, and moves amethyst buds. Weeping vines get another picture, and the eggs of horses their old one, which vanilla's
+     * older entity files still name. How it holds icicles and maces isn't known.
      */
-    private static final String HELD_DIFFERENTLY = "(.*_)?glass_pane|bow|(small|medium|large)_amethyst_bud|icicle|mace";
+    private static final String HELD_DIFFERENTLY = "(.*_)?glass_pane|bow|(small|medium|large)_amethyst_bud|icicle|mace|weeping_vines|((skeleton_|zombie_)?horse|donkey|mule)_spawn_egg";
     /**
      * The client works out the rules for all of these in every frame, even for a display whose model has no parts. More of them would
      * save few models.
