@@ -68,7 +68,7 @@ import java.util.stream.Stream;
  * state, so this covers every block and block item. The textures are Bedrock's own files.
  * <p>
  * Bedrock draws a model with only one texture, so there is one model per texture, and a render controller for the first
- * texture of all displays, one for the second and so on. A display has a property for the models and one for the textures, so that blocks of the same shape share their
+ * texture of all block displays, one for the second and so on. Item displays have their own. A display has a property for the models and one for the textures, so that blocks of the same shape share their
  * models. The states of a block share them too: Geyser sends which parts of the models a state has. It reads the values for
  * a block state from display_models.json.
  */
@@ -108,6 +108,13 @@ public class DisplayModelRenderer implements Renderer {
      * @param parts a bit for each part of the models that is only there in some states, set if this state has it
      */
     private record Shape(List<JsonObject> models, int parts) {
+    }
+
+    /**
+     * What one of the two display entities can show, in the order of the numbers that Geyser sends. When a player joins, the client
+     * makes a mesh of every model for every entity that lists it, so each entity only lists its own.
+     */
+    private record Lists(Map<List<JsonObject>, Shape> shapes, List<List<JsonObject>> models, List<List<String>> textures) {
     }
 
     private BedrockTextures textures;
@@ -153,23 +160,29 @@ public class DisplayModelRenderer implements Renderer {
         Map<List<ItemTransform>, Integer> transformNumbers = number(transforms.values().stream(), 0);
         writeItemAnimation(transformNumbers.keySet());
 
-        // The controller of the second texture only needs to know the models that have one, and so on
-        List<Look> looks = Stream.of(blocks.values().stream().flatMap(block -> block.values().stream()), items.values().stream(), flatItems.values().stream())
-            .flatMap(Function.identity()).toList();
+        Lists blockLists = lists(blocks.values().stream().map(Map::values).toList());
+        Lists itemLists = lists(Stream.concat(items.values().stream(), flatItems.values().stream()).map(List::of).toList());
+        Map<JsonObject, Integer> geometries = number(Stream.of(blockLists, itemLists).flatMap(lists -> lists.models.stream()).flatMap(List::stream), 0);
+        Map<String, Integer> paths = number(Stream.of(blockLists, itemLists).flatMap(lists -> lists.textures.stream()).flatMap(List::stream), 0);
+        writeModels(geometries.keySet(), paths);
+        JsonObject entity = read("entity/block_display.entity.json");
+        writeEntities("block", entity.deepCopy(), blockLists, geometries, paths);
+        writeEntities("item", entity, itemLists, geometries, paths);
+        writeLooks(blocks, items, flatItems, blockLists, itemLists, transforms, transformNumbers);
+        info("Converted " + blockLists.models.size() + " models for " + blocks.size() + " blocks and " + itemLists.models.size() + " for " + items.size() + " items with " + paths.size() + " textures");
+    }
+
+    /**
+     * @param groups looks that can share their models
+     */
+    private static Lists lists(Collection<? extends Collection<Look>> groups) {
         Map<List<JsonObject>, Shape> shapes = new LinkedHashMap<>();
-        blocks.values().forEach(states -> merge(states.values(), shapes));
-        looks.forEach(look -> merge(List.of(look), shapes)); // Only items are left, most look like a block state
+        groups.forEach(looks -> merge(looks, shapes));
+        // The controller of the second texture only needs to know the models that have one, and so on
         List<List<JsonObject>> models = shapes.values().stream().map(Shape::models).distinct().sorted(Comparator.<List<JsonObject>>comparingInt(List::size)
             .thenComparing(list -> list.stream().map(DisplayModelRenderer::material).toList().toString())).toList();
-        List<List<String>> textures = looks.stream().map(Look::textures).distinct().sorted(Comparator.comparing(List::size)).toList();
-
-        Map<JsonObject, Integer> geometries = number(models.stream().flatMap(List::stream), 0);
-        Map<String, Integer> paths = number(textures.stream().flatMap(List::stream), 0);
-        writeModels(geometries.keySet(), paths);
-        JsonArray controllers = writeRenderControllers(models, textures, geometries, paths);
-        writeEntities(geometries.size(), paths.keySet(), controllers);
-        writeLooks(blocks, items, flatItems, shapes, number(models.stream(), 1), number(textures.stream(), 0), transforms, transformNumbers);
-        info("Converted " + models.size() + " models with " + paths.size() + " textures for " + blocks.size() + " blocks and " + items.size() + " items");
+        List<List<String>> textures = groups.stream().flatMap(Collection::stream).map(Look::textures).distinct().sorted(Comparator.comparing(List::size)).toList();
+        return new Lists(shapes, models, textures);
     }
 
     /**
@@ -465,7 +478,9 @@ public class DisplayModelRenderer implements Renderer {
      *
      * @return the controllers with the conditions to use them
      */
-    private static JsonArray writeRenderControllers(List<List<JsonObject>> models, List<List<String>> textures, Map<JsonObject, Integer> geometries, Map<String, Integer> paths) throws IOException {
+    private static JsonArray writeRenderControllers(String entity, Lists lists, Map<JsonObject, Integer> geometries, Map<String, Integer> paths) throws IOException {
+        List<List<JsonObject>> models = lists.models;
+        List<List<String>> textures = lists.textures;
         JsonArray conditions = new JsonArray();
         JsonObject controllers = new JsonObject();
         JsonArray materials = new JsonArray();
@@ -507,7 +522,7 @@ public class DisplayModelRenderer implements Renderer {
             arrays.getAsJsonObject("textures").add("Array.textures",
                 GSON.toJsonTree(slotTextures.stream().map(list -> "Texture.t" + paths.get(list.get(slot))).toList()));
 
-            String name = "controller.render.geysermc.display_" + slot;
+            String name = "controller.render.geysermc." + entity + "_" + slot;
             controllers.add(name, controller);
             // ignore_lighting can't be Molang, so a display with Java's brightness override gets its own controllers
             JsonObject lit = controller.deepCopy();
@@ -524,7 +539,7 @@ public class DisplayModelRenderer implements Renderer {
         JsonObject file = new JsonObject();
         file.addProperty("format_version", "1.8.0");
         file.add("render_controllers", controllers);
-        write("render_controllers/display.render_controllers.json", file);
+        write("render_controllers/" + entity + ".render_controllers.json", file);
         return conditions;
     }
 
@@ -537,35 +552,25 @@ public class DisplayModelRenderer implements Renderer {
         return model.get("material").getAsInt();
     }
 
-    private static void writeEntities(int models, Collection<String> paths, JsonArray controllers) throws IOException {
-        JsonObject entity = read("entity/block_display.entity.json");
+    /**
+     * The entities of both displays only differ in how they place the model, and in the models they have.
+     */
+    private static void writeEntities(String kind, JsonObject entity, Lists lists, Map<JsonObject, Integer> geometries, Map<String, Integer> paths) throws IOException {
+        String name = kind + "_display";
         JsonObject description = entity.getAsJsonObject("minecraft:client_entity").getAsJsonObject("description");
-        // Only for displays that hold an item, so these need none of the models
+        description.getAsJsonObject("animations").addProperty("placement", "animation.geysermc.display." + kind);
+        // Only for displays that hold an item, so this one needs none of the models
+        description.addProperty("identifier", "geysermc:" + name + "_lit");
         description.addProperty("held_item_ignores_lighting", true);
-        writeEntities(entity, "_lit");
+        write("entity/" + name + "_lit.entity.json", entity);
         description.remove("held_item_ignores_lighting");
 
-        for (int i = 0; i < models; i++) {
-            description.getAsJsonObject("geometry").addProperty("m" + i, "geometry.geysermc.display_" + i);
-        }
-        int texture = 0;
-        for (String path : paths) {
-            description.getAsJsonObject("textures").addProperty("t" + texture++, path);
-        }
-        description.getAsJsonArray("render_controllers").addAll(controllers);
-        writeEntities(entity, "");
-    }
-
-    /**
-     * The entities of both displays only differ in how they place the model.
-     */
-    private static void writeEntities(JsonObject entity, String suffix) throws IOException {
-        JsonObject description = entity.getAsJsonObject("minecraft:client_entity").getAsJsonObject("description");
-        for (String kind : List.of("block", "item")) {
-            description.addProperty("identifier", "geysermc:" + kind + "_display" + suffix);
-            description.getAsJsonObject("animations").addProperty("placement", "animation.geysermc.display." + kind);
-            write("entity/" + kind + "_display" + suffix + ".entity.json", entity);
-        }
+        description.addProperty("identifier", "geysermc:" + name);
+        lists.models.stream().flatMap(List::stream).map(geometries::get)
+            .forEach(number -> description.getAsJsonObject("geometry").addProperty("m" + number, "geometry.geysermc.display_" + number));
+        lists.textures.stream().flatMap(List::stream).forEach(path -> description.getAsJsonObject("textures").addProperty("t" + paths.get(path), path));
+        description.getAsJsonArray("render_controllers").addAll(writeRenderControllers(name, lists, geometries, paths));
+        write("entity/" + name + ".entity.json", entity);
     }
 
     /**
@@ -593,18 +598,29 @@ public class DisplayModelRenderer implements Renderer {
         write("animations/display.animation.json", file);
     }
 
-    private static void writeLooks(Map<String, Map<String, Look>> blocks, Map<String, Look> items, Map<String, Look> flatItems, Map<List<JsonObject>, Shape> shapes, Map<List<JsonObject>, Integer> models,
-                                   Map<List<String>, Integer> textures, Map<String, List<ItemTransform>> transforms, Map<List<ItemTransform>, Integer> transformNumbers) throws IOException {
-        Gson gson = new GsonBuilder().registerTypeAdapter(Look.class, (JsonSerializer<Look>) (look, type, context) -> GSON.toJsonTree(
-            List.of(models.get(shapes.get(look.models).models), textures.get(look.textures), look.x, look.y, look.tint, look.animation, shapes.get(look.models).parts))).create();
+    /**
+     * @param looks a map with looks in it
+     * @return the same with the numbers of the models and textures in the lists
+     */
+    private static JsonElement numbered(Map<String, ?> looks, Lists lists) {
+        Map<List<JsonObject>, Integer> models = number(lists.models.stream(), 1);
+        Map<List<String>, Integer> textures = number(lists.textures.stream(), 0);
+        return new GsonBuilder().registerTypeAdapter(Look.class, (JsonSerializer<Look>) (look, type, context) -> {
+            Shape shape = lists.shapes.get(look.models);
+            return GSON.toJsonTree(List.of(models.get(shape.models), textures.get(look.textures), look.x, look.y, look.tint, look.animation, shape.parts));
+        }).create().toJsonTree(looks);
+    }
+
+    private static void writeLooks(Map<String, Map<String, Look>> blocks, Map<String, Look> items, Map<String, Look> flatItems, Lists blockLists, Lists itemLists,
+                                   Map<String, List<ItemTransform>> transforms, Map<List<ItemTransform>, Integer> transformNumbers) throws IOException {
         JsonObject file = new JsonObject();
         file.addProperty("pack_version", read("manifest.json").getAsJsonObject("header").getAsJsonArray("version").asList().stream()
             .map(JsonElement::getAsString).collect(Collectors.joining(".")));
-        file.add("blocks", gson.toJsonTree(blocks));
+        file.add("blocks", numbered(blocks, blockLists));
         JsonObject hands = new JsonObject();
         items.keySet().forEach(item -> hands.addProperty(item, 2)); // Older clients miss some of the textures and hold these like a block
         items.putAll(flatItems);
-        file.add("items", gson.toJsonTree(items));
+        file.add("items", numbered(items, itemLists));
         JsonObject transformJson = new JsonObject();
         transforms.forEach((item, contexts) -> transformJson.addProperty(item, transformNumbers.get(contexts)));
         file.add("transforms", transformJson);

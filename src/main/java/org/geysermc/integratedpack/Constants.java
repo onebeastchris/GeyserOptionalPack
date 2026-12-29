@@ -21,7 +21,7 @@ public class Constants {
     /**
      * Of the display_models.json that belongs to the version in manifest.json.
      */
-    public static final String DISPLAY_MODELS_SHA256 = "818ae7a340b32bdaf0aa8482fbb641e46a52c9a8f1fea87d1129096d3b31b197";
+    public static final String DISPLAY_MODELS_SHA256 = "aa7fb70a9e54fcc80be73f6cdcebbb281379590e6cc77dec2fa08ab748f01107";
     public static final String CB_DATA_COMMIT_HASH = "dd2130a5f71c598cd6ce59e15bf4af29fdfe5be0";
     public static final String TEXTURE_NAMES_URL = "https://raw.githubusercontent.com/GeyserMC/PackConverter/8aa1be6128a414fab7ac9348341f59a94cf34181/converter/src/main/resources/mappings/textures.json";
 
