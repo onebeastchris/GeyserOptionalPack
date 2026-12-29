@@ -170,7 +170,7 @@ public class DisplayModelRenderer implements Renderer {
         writeEntities("block", entity.deepCopy(), blockLists, geometries, paths);
         writeEntities("item", entity, itemLists, geometries, paths);
         writeLooks(blocks, items, flatItems, blockLists, itemLists, transforms, transformNumbers);
-        info("Converted " + blockLists.models.size() + " models for " + blocks.size() + " blocks and " + itemLists.models.size() + " for " + items.size() + " items with " + paths.size() + " textures");
+        info("Converted " + blockLists.models.size() + " models for " + blocks.size() + " blocks and " + itemLists.models.size() + " for " + (items.size() + flatItems.size()) + " items with " + paths.size() + " textures");
     }
 
     /**
@@ -640,29 +640,39 @@ public class DisplayModelRenderer implements Renderer {
         file.addProperty("pack_version", read("manifest.json").getAsJsonObject("header").getAsJsonArray("version").asList().stream()
             .map(JsonElement::getAsString).collect(Collectors.joining(".")));
         file.add("blocks", numbered(blocks, blockLists));
-        JsonObject hands = new JsonObject();
-        items.keySet().forEach(item -> hands.addProperty(item, 2)); // Older clients miss some of the textures and hold these like a block
-        items.putAll(flatItems);
-        file.add("items", numbered(items, itemLists));
+        Map<String, Look> allItems = new TreeMap<>(items);
+        allItems.putAll(flatItems);
+        file.add("items", numbered(allItems, itemLists));
         JsonObject transformJson = new JsonObject();
         transforms.forEach((item, contexts) -> transformJson.addProperty(item, transformNumbers.get(contexts)));
         file.add("transforms", transformJson);
+        file.add("hands", hands(items.keySet(), transforms.keySet()));
+        file.add("min_protocol", minProtocols(blocks, allItems));
+        // Not in the pack, only Geyser needs it. One entry per line, so that changes in the mappings are readable
+        Files.writeString(Path.of("display_models.json"), GSON.toJson(file).replace(",\"", ",\n\""));
+    }
+
+    /**
+     * @param withModel the items that have a model that isn't flat
+     * @param items all items
+     * @return the number of the keyframe in the hand animation for each item that the client doesn't hold flat
+     */
+    private static JsonObject hands(Collection<String> withModel, Collection<String> items) throws IOException {
+        JsonObject hands = new JsonObject();
+        withModel.forEach(item -> hands.addProperty(item, 2)); // Older clients miss some of the textures and hold these like a block
         int handCount = read("animations/display.animation.json").getAsJsonObject("animations").getAsJsonObject("animation.geysermc.display.hand").get("animation_length").getAsInt();
         JsonParser.parseString(Resources.getAsText("held_items.json")).getAsJsonObject().asMap().forEach((pattern, hand) -> {
-            List<String> matching = transforms.keySet().stream().filter(item -> item.matches(pattern)).toList();
+            List<String> matching = items.stream().filter(item -> item.matches(pattern)).toList();
             if (matching.isEmpty() || hand.getAsInt() >= handCount) {
                 throw new IllegalStateException("No item or no keyframe for " + pattern + " in held_items.json");
             }
             matching.forEach(item -> hands.add(item, hand));
         });
-        List<String> unknown = transforms.keySet().stream().filter(item -> BlockStates.isItemDrawnInCode(item) && !hands.has(item)).toList();
+        List<String> unknown = items.stream().filter(item -> BlockStates.isItemDrawnInCode(item) && !hands.has(item)).toList();
         if (!unknown.isEmpty()) {
             throw new IllegalStateException("Java draws " + unknown + " in code. Add them to code_models.json or held_items.json");
         }
-        file.add("hands", hands);
-        file.add("min_protocol", minProtocols(blocks, items));
-        // Not in the pack, only Geyser needs it. One entry per line, so that changes in the mappings are readable
-        Files.writeString(Path.of("display_models.json"), GSON.toJson(file).replace(",\"", ",\n\""));
+        return hands;
     }
 
     /**
