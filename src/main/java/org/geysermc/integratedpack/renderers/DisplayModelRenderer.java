@@ -502,9 +502,7 @@ public class DisplayModelRenderer implements Renderer {
         JsonObject controllers = new JsonObject();
         JsonArray materials = new JsonArray();
         for (String material : MATERIALS) {
-            JsonObject choice = new JsonObject();
-            choice.addProperty(material.equals("default") ? "*" : "part_" + material + "*", "q.is_enchanted ? Material.%s_glint : Material.%s".formatted(material, material));
-            materials.add(choice);
+            materials.add(rule(material.equals("default") ? "*" : "part_" + material + "*", "q.is_enchanted ? Material.%s_glint : Material.%s".formatted(material, material)));
         }
         for (int i = 0; i < models.getLast().size(); i++) {
             int slot = i;
@@ -522,15 +520,7 @@ public class DisplayModelRenderer implements Renderer {
                 }
                 """.formatted(firstModel, textures.size() - slotTextures.size(), 1 << slot)).getAsJsonObject();
             controller.add("materials", materials);
-            JsonArray visibility = new JsonArray();
-            for (int part = 0; part < MAX_PARTS; part++) {
-                String bone = "_" + part;
-                if (slotModels.stream().map(list -> list.get(slot).getAsJsonObject("bones").getAsJsonArray(bone)).anyMatch(boxes -> boxes != null && !boxes.isEmpty())) {
-                    JsonObject rule = new JsonObject();
-                    rule.addProperty("*" + bone, "math.mod(math.floor(v.hand / %d), 2)".formatted(1 << part));
-                    visibility.add(rule);
-                }
-            }
+            JsonArray visibility = partVisibility(slotModels.stream().map(list -> list.get(slot)).toList());
             if (!visibility.isEmpty()) {
                 controller.add("part_visibility", visibility); // The client refuses the whole file if one of these is empty
             }
@@ -546,18 +536,34 @@ public class DisplayModelRenderer implements Renderer {
             lit.addProperty("ignore_lighting", true);
             lit.addProperty("light_color_multiplier", "v.brightness");
             controllers.add(name + "_lit", lit);
-            JsonObject condition = new JsonObject();
-            condition.addProperty(name, "!v.lit && v.model >= " + firstModel);
-            conditions.add(condition);
-            JsonObject litCondition = new JsonObject();
-            litCondition.addProperty(name + "_lit", "v.lit && v.model >= " + firstModel);
-            conditions.add(litCondition);
+            conditions.add(rule(name, "!v.lit && v.model >= " + firstModel));
+            conditions.add(rule(name + "_lit", "v.lit && v.model >= " + firstModel));
         }
         JsonObject file = new JsonObject();
         file.addProperty("format_version", "1.8.0");
         file.add("render_controllers", controllers);
         write("render_controllers/" + entity + ".render_controllers.json", file);
         return conditions;
+    }
+
+    /**
+     * @return a rule for each part that one of the models has boxes for: it is shown if Geyser sets its bit
+     */
+    private static JsonArray partVisibility(List<JsonObject> models) {
+        JsonArray visibility = new JsonArray();
+        for (int part = 0; part < MAX_PARTS; part++) {
+            String bone = "_" + part;
+            if (models.stream().map(model -> model.getAsJsonObject("bones").getAsJsonArray(bone)).anyMatch(boxes -> boxes != null && !boxes.isEmpty())) {
+                visibility.add(rule("*" + bone, "math.mod(math.floor(v.hand / %d), 2)".formatted(1 << part)));
+            }
+        }
+        return visibility;
+    }
+
+    private static JsonObject rule(String name, String molang) {
+        JsonObject rule = new JsonObject();
+        rule.addProperty(name, molang);
+        return rule;
     }
 
     private static double width(JsonObject model) {
