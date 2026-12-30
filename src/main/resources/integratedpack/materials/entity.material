@@ -1,0 +1,29 @@
+{
+  "materials": {
+    "version": "1.0.0",
+    "geysermc_display:entity_alphatest_one_sided": {
+      "+defines": ["USE_UV_ANIM"]
+    },
+    "geysermc_display_tinted:entity_alphatest_one_sided": {
+      "+defines": ["USE_UV_ANIM", "MULTI_COLOR_TINT"]
+    },
+    "geysermc_display_transparent:entity_alphablend": {
+      "+defines": ["USE_UV_ANIM"]
+    },
+    "geysermc_display_glint:geysermc_display": {
+      "+defines": ["GLINT"]
+    },
+    "geysermc_display_tinted_glint:geysermc_display_tinted": {
+      "+defines": ["GLINT"]
+    },
+    "geysermc_display_transparent_glint:geysermc_display_transparent": {
+      "+defines": ["GLINT"],
+      "+samplerStates": [
+        {
+          "samplerIndex": 1,
+          "textureWrap": "Repeat"
+        }
+      ]
+    }
+  }
+}

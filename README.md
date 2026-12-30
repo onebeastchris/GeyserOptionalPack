@@ -12,6 +12,7 @@ Bedrock resource pack to extend Geyser functionality. Learn more on its [wiki pa
 - Armor base arms/baseplate visibility
 - Armor stand poses
 - Illusioners
+- Item and block displays
 - Missing particles
 - Offhand animations
 - Shulker invisibility parity
@@ -31,7 +32,7 @@ Download: [GeyserIntegratedPack.mcpack](https://download.geysermc.org/v2/project
 
 1. Clone the repo to your computer
 2. Run `gradlew run`.
-3. When it finishes compiling, it will output the `GeyserIntegratedPack.mcpack`.
+3. When it finishes compiling, it will output the `GeyserIntegratedPack.mcpack`, and the `display_models.json` that Geyser needs for this version of the pack. The first run also downloads about 1,800 textures.
 
 ### Credits
 

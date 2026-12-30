@@ -30,10 +30,14 @@ import org.reflections.Reflections;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.text.DecimalFormat;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.zip.ZipFile;
@@ -58,6 +62,7 @@ public class IntegratedPack {
     }
 
     public static void main(String[] args) {
+        Locale.setDefault(Locale.ROOT); // Some languages have other digits, which would end up in the pack
         Instant start = Instant.now();
         try {
             info("===GeyserIntegratedPack Compiler===");
@@ -95,13 +100,21 @@ public class IntegratedPack {
             clientJar.close();
             FileUtils.deleteDirectory(WORKING_PATH);
 
-            // Step 6: Finish!!
+            // Step 6: Geyser would show the wrong models if their numbers changed and the version didn't
+            String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(Path.of("display_models.json"))));
+            if (!hash.equals(Constants.DISPLAY_MODELS_SHA256)) {
+                throw new IllegalStateException("display_models.json has changed. Raise both versions in manifest.json and build again, "
+                    + "then set DISPLAY_MODELS_SHA256 in Constants to the new hash and copy the file to the mappings. The hash is now " + hash);
+            }
+
+            // Step 7: Finish!!
             DecimalFormat r3 = new DecimalFormat("0.000");
             Instant finish = Instant.now();
 
             info("===Done! (" + r3.format(Duration.between(start, finish).toMillis() / 1000.0d) + "s)===");
         } catch (Exception e) {
             e.printStackTrace();
+            System.exit(1);
         }
     }
 

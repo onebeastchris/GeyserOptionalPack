@@ -1,5 +1,6 @@
 Some textures provided in this resource pack are from the Minecraft Java Edition client jar. GeyserMC does not claim ownership of these textures - 
-these are all created and owned by Mojang.
+these are all created and owned by Mojang. The models of item and block displays are converted from the models and
+the code of that client, and GeyserMC does not claim ownership of them either.
 
 The Minecraft EULA (https://account.mojang.com/documents/minecraft_eula) cites:
 

@@ -38,7 +38,9 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Map;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public class JavaResources {
@@ -108,6 +110,22 @@ public class JavaResources {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    public static boolean exists(String resourcePath) {
+        return CLIENT_JAR.getEntry(resourcePath) != null;
+    }
+
+    /**
+     * @param folder The path to a folder in the Minecraft JAR file, with a slash at the end.
+     * @param extension The extension of the files to return.
+     * @return The names of the files without their extension, in alphabetical order.
+     */
+    public static List<String> list(String folder, String extension) {
+        return CLIENT_JAR.stream().map(ZipEntry::getName)
+            .filter(name -> name.startsWith(folder) && name.endsWith(extension))
+            .map(name -> name.substring(folder.length(), name.length() - extension.length()))
+            .sorted().toList();
     }
 
     /**
