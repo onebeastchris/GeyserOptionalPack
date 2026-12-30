@@ -88,6 +88,11 @@ public class DisplayModelRenderer implements Renderer {
      */
     private static final String HELD_DIFFERENTLY = "(.*_)?glass_pane|bow|(small|medium|large)_amethyst_bud|icicle|mace|weeping_vines|((skeleton_|zombie_)?horse|donkey|mule)_spawn_egg";
     /**
+     * Flat items that need a model, because the client lights them up in a hand like their block, from reverse engineering. On Java,
+     * they are as dark as the place they are in.
+     */
+    private static final String LIGHT_SOURCES = "(.*_)?(lantern|torch)|amethyst_cluster|brown_mushroom|firefly_bush|glow_lichen|ice_crystal|lava_bucket|sea_pickle";
+    /**
      * The client works out the rules for all of these in every frame, even for a display whose model has no parts. More of them would
      * save few models.
      */
@@ -150,7 +155,10 @@ public class DisplayModelRenderer implements Renderer {
             }
             return isMissingTexture(boxes) ? null : look(boxes, 0, isStatue ? 180 : 0);
         });
-        Map<String, Look> flatItems = convert("assets/minecraft/items/", item -> item.matches(HELD_DIFFERENTLY) ? flatLook(item, "none") : null);
+        // With a model, an item gets the exact light of Java's brightness override. That costs nothing if a block has its picture, but
+        // every other one takes up to 64 KB of graphics memory from the moment a player joins
+        Map<String, Look> flatItems = convert("assets/minecraft/items/", item -> item.matches(HELD_DIFFERENTLY + "|" + LIGHT_SOURCES)
+            || String.valueOf(BlockStates.flatTexture(item, "none")).startsWith("block/") ? flatLook(item, "none") : null);
         // Java shows tridents, spyglasses and spears as an icon, but only in some contexts
         for (String context : ItemTransform.CONTEXTS) {
             convert("assets/minecraft/items/", item -> Objects.equals(BlockStates.flatTexture(item, context), BlockStates.flatTexture(item, "none")) ? null : flatLook(item, context))
@@ -225,7 +233,7 @@ public class DisplayModelRenderer implements Renderer {
     }
 
     /**
-     * For flat items that the client would hold differently. It makes the model from the texture, like for an item in a hand.
+     * For flat items that the client would hold differently.
      *
      * @return null if the client has to hold the item, because it isn't flat or Bedrock's picture differs
      */
@@ -235,6 +243,12 @@ public class DisplayModelRenderer implements Renderer {
         if (file == null) {
             return null;
         }
+        if (file.width() == 16 && file.height() == 16 && !file.frame().isTransparent()) {
+            JsonObject model = emptyModel(file, 0);
+            model.add("cubes", flatBoxes(file));
+            return new Look(List.of(model), List.of(file.path()), 0, 0, 0xFFFFFF, 0);
+        }
+        // The client makes this one from the texture, like for an item in a hand
         JsonObject model = emptyModel(file, textures.java(texture).isTransparent() ? 1 : 0);
         model.addProperty("flat_texture", file.path());
         // The client doesn't draw a display with a glint if its model has no cubes, an empty one is enough
@@ -243,6 +257,30 @@ public class DisplayModelRenderer implements Renderer {
             """));
         // The client lays the picture flat, this stands it up like Java. A "rotation" of the picture itself wouldn't turn its light
         return new Look(List.of(model), List.of(file.path()), 270, 180, 0xFFFFFF, 0);
+    }
+
+    /**
+     * The shape of Java's flat items, for any picture: the front and back show all of it, and each column and row of pixels has a box
+     * with only its two outer sides. The see-through pixels cut it out.
+     */
+    private static JsonArray flatBoxes(BedrockTextures.File file) {
+        JsonArray boxes = new JsonArray();
+        boxes.add(flatBox(file, 0, 0, 16, 16, Face.NORTH, new float[] {16, 0, 0, 16}, Face.SOUTH, new float[] {0, 0, 16, 16}));
+        for (int i = 0; i < 16; i++) {
+            // Only the middle of the pixels, the client could take the next one at their border
+            float[] column = {i + 0.25F, 0, i + 0.75F, 16};
+            float[] row = {0, i + 0.25F, 16, i + 0.75F};
+            boxes.add(flatBox(file, i, 0, i + 1, 16, Face.WEST, column, Face.EAST, column));
+            boxes.add(flatBox(file, 0, 15 - i, 16, 16 - i, Face.UP, row, Face.DOWN, row));
+        }
+        return boxes;
+    }
+
+    private static JsonObject flatBox(BedrockTextures.File file, int left, int bottom, int right, int top, Face first, float[] firstUv, Face second, float[] secondUv) {
+        JsonObject faces = new JsonObject();
+        faces.add(first.name().toLowerCase(), face(first, new BedrockTextures.Part(file, firstUv, 0)));
+        faces.add(second.name().toLowerCase(), face(second, new BedrockTextures.Part(file, secondUv, 0)));
+        return cube(new Box(new float[] {left, bottom, 7.5F}, new float[] {right, top, 8.5F}, new float[3], new float[3], Map.of()), faces);
     }
 
     private boolean isMissingTexture(List<Box> boxes) {
